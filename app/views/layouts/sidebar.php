@@ -1,0 +1,103 @@
+
+<?php
+$currentPage = $_GET['page'] ?? 'dashboard';
+$userRole = $_SESSION['user_role'] ?? '';
+
+$isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
+?>
+
+<aside class="sidebar">
+
+    <div class="brand">
+        WorkShip<span>.</span>
+    </div>
+
+    <div class="sidebar-label">
+        MAIN MENU
+    </div>
+
+    <nav class="sidebar-menu">
+
+        <a href="<?= BASE_URL ?>/?page=dashboard"
+           class="<?= $currentPage === 'dashboard' ? 'active' : '' ?>">
+            <span class="menu-icon">▦</span>
+            Dashboard
+        </a>
+
+        <a href="<?= BASE_URL ?>/?page=employees"
+           class="<?= $currentPage === 'employees' ? 'active' : '' ?>">
+            <span class="menu-icon">♙</span>
+            Quản lý nhân viên
+        </a>
+
+        <a href="<?= BASE_URL ?>/?page=personnel"
+           class="<?= $currentPage === 'personnel' ? 'active' : '' ?>">
+            <span class="menu-icon">▤</span>
+            Quản lý nhân sự
+        </a>
+
+        <a href="<?= BASE_URL ?>/?page=departments"
+           class="<?= $currentPage === 'departments' ? 'active' : '' ?>">
+            <span class="menu-icon">▥</span>
+            Quản lý phòng ban
+        </a>
+
+        <?php if ($isAdminOrHr): ?>
+
+            <a href="<?= BASE_URL ?>/?page=contracts"
+               class="<?= $currentPage === 'contracts' ? 'active' : '' ?>">
+                <i class="fa-solid fa-file-contract"></i>
+                <span>Quản lý hợp đồng</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=leaves"
+               class="<?= $currentPage === 'leaves' ? 'active' : '' ?>">
+                <i class="fa-solid fa-calendar-check"></i>
+                <span>Quản lý nghỉ phép</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=users"
+               class="<?= $currentPage === 'users' ? 'active' : '' ?>">
+                <i class="fa-solid fa-users-gear"></i>
+                <span>Quản lý tài khoản</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=payrolls"
+               class="<?= $currentPage === 'payrolls' ? 'active' : '' ?>">
+                <i class="fa-solid fa-money-bill-wave"></i>
+                <span>Quản lý tiền lương</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=payroll-reports"
+               class="<?= $currentPage === 'payroll-reports' ? 'active' : '' ?>">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Báo cáo tiền lương</span>
+            </a>
+
+        <?php endif; ?>
+
+        <a href="<?= BASE_URL ?>/?page=attendance"
+           class="<?= $currentPage === 'attendance' ? 'active' : '' ?>">
+            <span class="menu-icon">◷</span>
+            Chấm công
+        </a>
+
+        <?php if ($isAdminOrHr): ?>
+
+            <a href="<?= BASE_URL ?>/?page=attendances"
+               class="<?= $currentPage === 'attendances' ? 'active' : '' ?>">
+                <i class="fa-solid fa-clock"></i>
+                <span>Quản lý chấm công</span>
+            </a>
+
+        <?php endif; ?>
+
+    </nav>
+
+    <div class="sidebar-bottom">
+        <strong>WORKSHIP HRM</strong>
+        <p>Human Resource System</p>
+        <small>Version 1.0</small>
+    </div>
+
+</aside>

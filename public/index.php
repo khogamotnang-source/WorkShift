@@ -1,0 +1,201 @@
+
+<?php
+
+require_once '../config/config.php';
+require_once APP_PATH . '/core/Database.php';
+require_once APP_PATH . '/core/Controller.php';
+
+// Lấy trang và chức năng
+$page = $_GET['page'] ?? 'dashboard';
+$action = $_GET['action'] ?? 'index';
+
+// Nạp AuthController
+require_once APP_PATH . '/controllers/AuthController.php';
+
+$authController = new AuthController();
+
+// Đăng nhập
+if ($page === 'login') {
+    $authController->login();
+    exit;
+}
+
+// Đăng xuất
+if ($page === 'logout') {
+    $authController->logout();
+    exit;
+}
+
+// Kiểm tra đăng nhập
+if (!isset($_SESSION['user_id'])) {
+    header('Location: ' . BASE_URL . '/?page=login');
+    exit;
+}
+
+// Lấy vai trò tài khoản
+$role = $_SESSION['user_role'] ?? '';
+
+// Danh sách quyền
+$permissions = [
+    'contracts' => [
+        'index' => ['admin', 'hr'],
+        'create' => ['admin', 'hr'],
+        'store' => ['admin', 'hr'],
+        'edit' => ['admin', 'hr'],
+        'update' => ['admin', 'hr'],
+        'renew' => ['admin', 'hr'],
+        'processRenew' => ['admin', 'hr'],
+        'history' => ['admin', 'hr'],
+        'bulkCreate' => ['admin', 'hr'],
+    ],
+
+    'leaves' => [
+    'index' => ['admin', 'hr'],
+    'updateStatus' => ['admin', 'hr'],
+    'create' => ['admin', 'hr', 'employee'],
+    'store' => ['admin', 'hr', 'employee'],
+],
+    'dashboard' => [
+        'index' => ['admin', 'hr', 'manager', 'employee']
+    ],
+
+    'departments' => [
+        'index' => ['admin', 'hr', 'manager', 'employee']
+    ],
+
+'employees' => [
+    'index' => ['admin', 'hr', 'manager'],
+    'create' => ['admin', 'hr'],
+    'store' => ['admin', 'hr'],
+    'edit' => ['admin', 'hr'],
+    'update' => ['admin', 'hr'],
+    'delete' => ['admin', 'hr'],
+    'show' => ['admin', 'hr', 'manager']
+],
+
+    'users' => [
+        'index' => ['admin', 'hr'],
+        'create' => ['admin', 'hr'],
+        'updateRole' => ['admin', 'hr'],
+        'toggleStatus' => ['admin', 'hr']
+    ],
+'personnel' => [
+    'index' => ['admin', 'hr']
+],
+
+'attendances' => [
+    'index' => ['admin', 'hr'],
+    'create' => ['admin', 'hr'],
+    'store' => ['admin', 'hr']
+],
+
+'payrolls' => [
+    'index' => ['admin', 'hr'],
+    'create' => ['admin', 'hr'],
+    'store' => ['admin', 'hr'],
+    'edit' => ['admin', 'hr'],
+    'update' => ['admin', 'hr'],
+    'payment' => ['admin', 'hr'],
+    'bulkCreate' => ['admin', 'hr']
+],
+
+'payroll-reports' => [
+    'index' => ['admin', 'hr']
+],
+];
+
+// Kiểm tra trang
+if (!isset($permissions[$page])) {
+    http_response_code(404);
+    exit('Không tìm thấy trang yêu cầu.');
+}
+
+// Kiểm tra chức năng
+if (!isset($permissions[$page][$action])) {
+    http_response_code(404);
+    exit('Không tìm thấy chức năng yêu cầu.');
+}
+
+// Kiểm tra quyền
+$allowedRoles = $permissions[$page][$action];
+
+
+if (!in_array($role, $allowedRoles, true)) {
+    http_response_code(403);
+
+    echo '
+    <div style="max-width:500px;margin:100px auto;text-align:center;font-family:Arial;">
+        <h1>403 - Không có quyền truy cập</h1>
+        <p>Tài khoản của bạn không được phép sử dụng chức năng này.</p>
+        <a href="' . BASE_URL . '/?page=dashboard">
+            Quay lại Dashboard
+        </a>
+    </div>';
+
+    exit;
+}
+
+// Điều hướng Controller
+switch ($page) {
+
+    case 'employees':
+        require_once APP_PATH . '/controllers/EmployeeController.php';
+        $controller = new EmployeeController();
+        break;
+
+    case 'users':
+        require_once APP_PATH . '/controllers/UserController.php';
+        $controller = new UserController();
+        break;
+
+    case 'dashboard':
+        require_once APP_PATH . '/controllers/DashboardController.php';
+        $controller = new DashboardController();
+        break;
+
+    case 'departments':
+        require_once APP_PATH . '/controllers/DepartmentController.php';
+        $controller = new DepartmentController();
+        break;
+    
+    case 'contracts':
+    require_once APP_PATH . '/controllers/ContractController.php';
+    $controller = new ContractController();
+    break;
+
+    case 'leaves':
+    require_once APP_PATH . '/controllers/LeaveController.php';
+    $controller = new LeaveController();
+    break;
+
+    case 'personnel':
+    require_once APP_PATH . '/controllers/PersonnelController.php';
+    $controller = new PersonnelController();
+    break;
+
+    case 'attendances':
+    require_once APP_PATH . '/controllers/AttendanceController.php';
+    $controller = new AttendanceController();
+    break;
+
+    case 'payrolls':
+    require_once APP_PATH . '/controllers/PayrollController.php';
+    $controller = new PayrollController();
+    break;
+    
+    case 'payroll-reports':
+    require_once APP_PATH . '/controllers/PayrollReportController.php';
+    $controller = new PayrollReportController();
+    break;
+    default:
+        http_response_code(404);
+        exit('Không tìm thấy trang yêu cầu.');
+}
+
+// Chạy chức năng
+if (method_exists($controller, $action)) {
+    $controller->$action();
+} else {
+    http_response_code(404);
+    echo 'Không tìm thấy chức năng yêu cầu.';
+}

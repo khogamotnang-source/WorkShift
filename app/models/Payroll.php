@@ -1,0 +1,380 @@
+
+<?php
+
+class Payroll
+{
+    private $db;
+
+    public function __construct()
+    {
+        $this->db = Database::connect();
+    }
+
+    // Lấy danh sách bảng lương
+    public function getAll($month = '', $year = '', $keyword = '', $status = '')
+    {
+        $sql = "
+            SELECT
+                p.*,
+                e.employee_code,
+                e.full_name,
+                c.contract_code
+            FROM payrolls p
+            INNER JOIN employees e ON p.employee_id = e.id
+            INNER JOIN contracts c ON p.contract_id = c.id
+            WHERE 1 = 1
+        ";
+
+        $params = [];
+
+        if ($month !== '') {
+            $sql .= " AND p.payroll_month = :month";
+            $params[':month'] = $month;
+        }
+
+        if ($year !== '') {
+            $sql .= " AND p.payroll_year = :year";
+            $params[':year'] = $year;
+        }
+
+        if ($keyword !== '') {
+            $sql .= " AND (
+                e.full_name LIKE :keyword_name
+                OR e.employee_code LIKE :keyword_code
+            )";
+
+            $params[':keyword_name'] = "%$keyword%";
+            $params[':keyword_code'] = "%$keyword%";
+        }
+
+        if ($status !== '') {
+            $sql .= " AND p.payment_status = :status";
+            $params[':status'] = $status;
+        }
+
+        $sql .= " ORDER BY p.payroll_year DESC, p.payroll_month DESC, e.full_name ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_OBJ);
+    }
+
+    // Lấy bảng lương theo ID
+
+// Lấy bảng lương theo ID
+public function getById($id)
+{
+    $sql = "
+        SELECT
+            p.*,
+            e.employee_code,
+            e.full_name,
+            e.phone,
+            e.email,
+            d.department_name AS department_name,
+            c.contract_code,
+            c.contract_type
+        FROM payrolls p
+        INNER JOIN employees e ON p.employee_id = e.id
+        LEFT JOIN departments d ON e.department_id = d.id
+        INNER JOIN contracts c ON p.contract_id = c.id
+        WHERE p.id = :id
+        LIMIT 1
+    ";
+
+    $stmt = $this->db->prepare($sql);
+    $stmt->execute([':id' => $id]);
+
+    return $stmt->fetch(PDO::FETCH_OBJ);
+}
+
+
+    // Lấy hợp đồng đang có hiệu lực của nhân viên
+    public function getActiveContract($employeeId)
+    {
+        $sql = "
+            SELECT *
+            FROM contracts
+            WHERE employee_id = :employee_id
+              AND status = 'active'
+              AND start_date <= CURDATE()
+              AND (end_date IS NULL OR end_date >= CURDATE())
+            ORDER BY start_date DESC, id DESC
+            LIMIT 1
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([':employee_id' => $employeeId]);
+
+        return $stmt->fetch(PDO::FETCH_OBJ);
+    }
+
+    // Tạo bảng lương
+    public function create($data)
+    {
+        $totalSalary =
+            $data['base_salary']
+            + $data['allowance']
+            + $data['bonus']
+            - $data['deduction'];
+
+        $sql = "
+            INSERT INTO payrolls (
+                employee_id,
+                contract_id,
+                payroll_month,
+                payroll_year,
+                base_salary,
+                allowance,
+                bonus,
+                deduction,
+                total_salary,
+                payment_status,
+                note
+            ) VALUES (
+                :employee_id,
+                :contract_id,
+                :payroll_month,
+                :payroll_year,
+                :base_salary,
+                :allowance,
+                :bonus,
+                :deduction,
+                :total_salary,
+                'unpaid',
+                :note
+            )
+        ";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':employee_id' => $data['employee_id'],
+            ':contract_id' => $data['contract_id'],
+            ':payroll_month' => $data['payroll_month'],
+            ':payroll_year' => $data['payroll_year'],
+            ':base_salary' => $data['base_salary'],
+            ':allowance' => $data['allowance'],
+            ':bonus' => $data['bonus'],
+            ':deduction' => $data['deduction'],
+            ':total_salary' => $totalSalary,
+            ':note' => $data['note']
+        ]);
+    }
+
+
+    // Tạo bảng lương hàng loạt
+
+
+public function createBulk($month, $year)
+{
+    // Xác định khoảng thời gian tháng tính lương
+    $startDate = sprintf('%04d-%02d-01', $year, $month);
+    $endDate = date('Y-m-t', strtotime($startDate));
+
+    $sql = "
+        SELECT
+            e.id AS employee_id,
+            c.id AS contract_id,
+            c.salary AS contract_salary,
+            COALESCE(a.work_days, 0) AS work_days
+
+        FROM employees e
+
+        INNER JOIN contracts c
+            ON c.employee_id = e.id
+
+        LEFT JOIN (
+            SELECT
+                employee_id,
+                SUM(
+                    CASE
+                        WHEN status IN ('present', 'late') THEN 1
+                        WHEN status = 'half_day' THEN 0.5
+                        ELSE 0
+                    END
+                ) AS work_days
+            FROM attendances
+            WHERE attendance_date BETWEEN :start_date AND :end_date
+            GROUP BY employee_id
+        ) a ON a.employee_id = e.id
+
+        WHERE c.start_date <= :period_end
+          AND (c.end_date IS NULL OR c.end_date >= :period_start)
+          AND c.salary > 0
+
+          -- Nếu có nhiều hợp đồng cùng hiệu lực trong tháng,
+          -- chọn hợp đồng bắt đầu gần nhất
+          AND NOT EXISTS (
+              SELECT 1
+              FROM contracts c2
+              WHERE c2.employee_id = e.id
+                AND c2.start_date <= :period_end_2
+                AND (c2.end_date IS NULL OR c2.end_date >= :period_start_2)
+                AND c2.salary > 0
+                AND (
+                    c2.start_date > c.start_date
+                    OR (
+                        c2.start_date = c.start_date
+                        AND c2.id > c.id
+                    )
+                )
+          )
+
+          -- Không tạo trùng bảng lương
+          AND NOT EXISTS (
+              SELECT 1
+              FROM payrolls p
+              WHERE p.employee_id = e.id
+                AND p.payroll_month = :month
+                AND p.payroll_year = :year
+          )
+
+        ORDER BY e.id ASC
+    ";
+
+    $stmt = $this->db->prepare($sql);
+
+    $stmt->execute([
+        ':start_date' => $startDate,
+        ':end_date' => $endDate,
+        ':period_start' => $startDate,
+        ':period_end' => $endDate,
+        ':period_start_2' => $startDate,
+        ':period_end_2' => $endDate,
+        ':month' => $month,
+        ':year' => $year
+    ]);
+
+    $employees = $stmt->fetchAll(PDO::FETCH_OBJ);
+
+    $created = 0;
+
+    foreach ($employees as $employee) {
+
+        // Công hưởng lương tối đa 25 công
+// Công hưởng lương tối đa 25 công
+$workDays = min(25, (float)$employee->work_days);
+
+// Không tạo bảng lương nếu nhân viên không có công
+if ($workDays <= 0) {
+    continue;
+}
+
+// Tính lương theo công thực tế
+        // Tính lương theo công thực tế
+        $dailySalary = (float)$employee->contract_salary / 25;
+
+        $baseSalary = round($dailySalary * $workDays, 2);
+
+        $this->create([
+            'employee_id' => $employee->employee_id,
+            'contract_id' => $employee->contract_id,
+            'payroll_month' => $month,
+            'payroll_year' => $year,
+            'base_salary' => $baseSalary,
+            'allowance' => 0,
+            'bonus' => 0,
+            'deduction' => 0,
+            'note' => "Tạo tự động theo {$workDays}/25 công tháng {$month}/{$year}"
+        ]);
+
+        $created++;
+    }
+
+    return $created;
+}
+
+
+    // Cập nhật bảng lương
+// Cập nhật bảng lương
+public function update($id, $data)
+{
+    $totalSalary =
+        (float)$data['base_salary']
+        + (float)$data['allowance']
+        + (float)$data['bonus']
+        - (float)$data['deduction'];
+
+    $sql = "
+        UPDATE payrolls SET
+            allowance = :allowance,
+            bonus = :bonus,
+            deduction = :deduction,
+            total_salary = :total_salary,
+            note = :note
+        WHERE id = :id
+          AND payment_status = 'unpaid'
+    ";
+
+    $stmt = $this->db->prepare($sql);
+
+    return $stmt->execute([
+        ':allowance' => $data['allowance'],
+        ':bonus' => $data['bonus'],
+        ':deduction' => $data['deduction'],
+        ':total_salary' => $totalSalary,
+        ':note' => $data['note'],
+        ':id' => $id
+    ]);
+}    // Xóa bảng lương
+    public function delete($id)
+    {
+        $stmt = $this->db->prepare(
+            "DELETE FROM payrolls WHERE id = :id"
+        );
+
+        return $stmt->execute([':id' => $id]);
+    }
+
+    // Cập nhật trạng thái thanh toán
+    public function updatePaymentStatus($id, $status)
+    {
+        $paymentDate = ($status === 'paid') ? date('Y-m-d') : null;
+
+        $sql = "
+            UPDATE payrolls
+            SET payment_status = :status,
+                payment_date = :payment_date
+            WHERE id = :id
+        ";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':status' => $status,
+            ':payment_date' => $paymentDate,
+            ':id' => $id
+        ]);
+    }
+
+    // Thống kê bảng lương
+    public function getStatistics($month, $year)
+    {
+        $sql = "
+            SELECT
+                COUNT(*) AS total_employees,
+                COALESCE(SUM(total_salary), 0) AS total_salary,
+                COALESCE(SUM(
+                    CASE WHEN payment_status = 'paid'
+                    THEN total_salary ELSE 0 END
+                ), 0) AS paid_salary,
+                COALESCE(SUM(
+                    CASE WHEN payment_status = 'unpaid'
+                    THEN total_salary ELSE 0 END
+                ), 0) AS unpaid_salary
+            FROM payrolls
+            WHERE payroll_month = :month
+              AND payroll_year = :year
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            ':month' => $month,
+            ':year' => $year
+        ]);
+
+        return $stmt->fetch(PDO::FETCH_OBJ);
+    }
+}

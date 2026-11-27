@@ -1,0 +1,192 @@
+
+<?php
+
+require_once ROOT_PATH . '/app/core/Database.php';
+
+class User
+{
+    private $db;
+
+    public function __construct()
+    {
+        $this->db = Database::connect();
+    }
+
+    // ==============================
+    // ĐĂNG NHẬP
+    // ==============================
+
+    public function findByEmail($email)
+    {
+        $sql = "SELECT * FROM users WHERE email = :email LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([':email' => $email]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    public function updateLastLogin($id)
+    {
+        $sql = "UPDATE users
+                SET last_login = NOW()
+                WHERE id = :id";
+
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute([':id' => $id]);
+    }
+
+    // ==============================
+    // DANH SÁCH TÀI KHOẢN
+    // ==============================
+
+    public function getAll($keyword = '')
+    {
+        $sql = "SELECT
+                    u.id,
+                    u.employee_id,
+                    u.full_name,
+                    u.email,
+                    u.role,
+                    u.status,
+                    u.last_login,
+                    e.employee_code
+                FROM users u
+                LEFT JOIN employees e ON u.employee_id = e.id";
+
+        $params = [];
+
+        if ($keyword !== '') {
+            $sql .= " WHERE u.full_name LIKE :keyword
+                      OR u.email LIKE :keyword
+                      OR e.employee_code LIKE :keyword";
+
+            $params[':keyword'] = '%' . $keyword . '%';
+        }
+
+        $sql .= " ORDER BY u.id DESC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // ==============================
+    // LẤY TÀI KHOẢN THEO ID
+    // ==============================
+
+    public function getById($id)
+    {
+        $sql = "SELECT * FROM users WHERE id = :id LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([':id' => $id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // ==============================
+    // NHÂN VIÊN CHƯA CÓ TÀI KHOẢN
+    // ==============================
+
+    public function getEmployeesWithoutAccount()
+    {
+        $sql = "SELECT
+                    e.id,
+                    e.employee_code,
+                    e.full_name,
+                    e.email
+                FROM employees e
+                LEFT JOIN users u ON e.id = u.employee_id
+                WHERE u.id IS NULL
+                ORDER BY e.id DESC";
+
+        $stmt = $this->db->query($sql);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // ==============================
+    // KIỂM TRA EMAIL ĐÃ TỒN TẠI
+    // ==============================
+
+    public function emailExists($email)
+    {
+        $sql = "SELECT id FROM users WHERE email = :email LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([':email' => $email]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
+    }
+
+    // ==============================
+    // TẠO TÀI KHOẢN
+    // ==============================
+
+    public function create($data)
+    {
+        $sql = "INSERT INTO users (
+                    employee_id,
+                    full_name,
+                    email,
+                    password,
+                    role,
+                    status
+                ) VALUES (
+                    :employee_id,
+                    :full_name,
+                    :email,
+                    :password,
+                    :role,
+                    'active'
+                )";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':employee_id' => $data['employee_id'],
+            ':full_name' => $data['full_name'],
+            ':email' => $data['email'],
+            ':password' => password_hash($data['password'], PASSWORD_DEFAULT),
+            ':role' => $data['role']
+        ]);
+    }
+
+    // ==============================
+    // CẬP NHẬT VAI TRÒ
+    // ==============================
+
+    public function updateRole($id, $role)
+    {
+        $sql = "UPDATE users
+                SET role = :role
+                WHERE id = :id";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':role' => $role,
+            ':id' => $id
+        ]);
+    }
+
+    // ==============================
+    // KHÓA / MỞ KHÓA TÀI KHOẢN
+    // ==============================
+
+    public function updateStatus($id, $status)
+    {
+        $sql = "UPDATE users
+                SET status = :status
+                WHERE id = :id";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':status' => $status,
+            ':id' => $id
+        ]);
+    }
+}
