@@ -76,12 +76,6 @@ $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
 
         <?php endif; ?>
 
-        <a href="<?= BASE_URL ?>/?page=attendance"
-           class="<?= $currentPage === 'attendance' ? 'active' : '' ?>">
-            <span class="menu-icon">◷</span>
-            Chấm công
-        </a>
-
         <?php if ($isAdminOrHr): ?>
 
             <a href="<?= BASE_URL ?>/?page=attendances"
