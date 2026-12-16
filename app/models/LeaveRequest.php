@@ -5,11 +5,45 @@ require_once APP_PATH . '/core/Database.php';
 
 class LeaveRequest
 {
+    public const ANNUAL_LEAVE_QUOTA = 12;
+
     private $db;
 
     public function __construct()
     {
         $this->db = Database::connect();
+    }
+
+    // Tính số ngày nghỉ giữa hai ngày (bao gồm cả ngày đầu và ngày cuối)
+    public static function calculateLeaveDays($startDate, $endDate)
+    {
+        $start = DateTime::createFromFormat('Y-m-d', $startDate);
+        $end = DateTime::createFromFormat('Y-m-d', $endDate);
+
+        if (!$start || !$end || $end < $start) {
+            return 0;
+        }
+
+        return (int)$start->diff($end)->days + 1;
+    }
+
+    // Tổng số ngày phép đã được duyệt của nhân viên trong năm
+    public function getUsedLeaveDays($employeeId, $year)
+    {
+        $stmt = $this->db->prepare("
+            SELECT COALESCE(SUM(DATEDIFF(end_date, start_date) + 1), 0)
+            FROM leave_requests
+            WHERE employee_id = :employee_id
+              AND status = 'approved'
+              AND YEAR(start_date) = :year
+        ");
+
+        $stmt->execute([
+            'employee_id' => $employeeId,
+            'year' => (int)$year
+        ]);
+
+        return (int)$stmt->fetchColumn();
     }
 
     // Lấy danh sách đơn nghỉ phép
@@ -18,6 +52,7 @@ class LeaveRequest
         $sql = "
             SELECT
                 lr.*,
+                (DATEDIFF(lr.end_date, lr.start_date) + 1) AS leave_days,
                 e.employee_code,
                 e.full_name,
                 d.department_name,
@@ -64,6 +99,7 @@ class LeaveRequest
         $stmt = $this->db->prepare("
             SELECT
                 lr.*,
+                (DATEDIFF(lr.end_date, lr.start_date) + 1) AS leave_days,
                 e.employee_code,
                 e.full_name,
                 d.department_name,
@@ -135,6 +171,7 @@ class LeaveRequest
         $stmt = $this->db->prepare("
             SELECT
                 lr.*,
+                (DATEDIFF(lr.end_date, lr.start_date) + 1) AS leave_days,
                 u.full_name AS approver_name
             FROM leave_requests lr
             LEFT JOIN users u ON lr.approved_by = u.id

@@ -20,6 +20,14 @@
         <?php unset($_SESSION['error']); ?>
     <?php endif; ?>
 
+    <div style="margin-bottom:16px; padding:10px 14px; background:#f8fafc; border-radius:6px; border:1px solid #e2e8f0;">
+        <strong>Quỹ phép năm <?= date('Y') ?>:</strong>
+        <?= (int)($annualQuota ?? 12) ?> ngày |
+        Đã dùng: <strong><?= (int)($usedDays ?? 0) ?></strong> ngày |
+        Còn lại: <strong><?= (int)($remainingDays ?? 12) ?></strong> ngày
+        <span id="leave-days-preview" style="margin-left:12px; color:#2563eb; font-weight:600;"></span>
+    </div>
+
     <form method="POST"
           action="<?= BASE_URL ?>/?page=leaves&action=store">
 
