@@ -157,10 +157,14 @@ public function bulkCreate()
             die('Nhân viên đã nghỉ việc, không thể tạo bảng lương.');
         }
 
-        $contract = $this->payrollModel->getActiveContract($employeeId);
+        $contract = $this->payrollModel->getActiveContract($employeeId, $month, $year);
 
         if (!$contract || $contract->salary <= 0) {
-            die('Nhân viên chưa có hợp đồng hiệu lực hoặc chưa có mức lương hợp lệ.');
+            die('Nhân viên chưa có hợp đồng hiệu lực trong kỳ lương được chọn hoặc chưa có mức lương hợp lệ.');
+        }
+
+        if ($deduction > (float)$contract->salary + $allowance + $bonus) {
+            die('Khoản khấu trừ không được lớn hơn tổng thu nhập.');
         }
 
         try {
@@ -209,6 +213,10 @@ public function edit()
         die('Không thể chỉnh sửa bảng lương đã thanh toán.');
     }
 
+    if ($deduction > (float)$payroll->base_salary + $allowance + $bonus) {
+        die('Khoản khấu trừ không được lớn hơn tổng thu nhập.');
+    }
+
     $this->view('payrolls/edit', [
         'payroll' => $payroll
     ]);
@@ -249,6 +257,10 @@ public function update()
 
     if ($payroll->payment_status === 'paid') {
         die('Không thể chỉnh sửa bảng lương đã thanh toán.');
+    }
+
+    if ($deduction > (float)$payroll->base_salary + $allowance + $bonus) {
+        die('Khoản khấu trừ không được lớn hơn tổng thu nhập.');
     }
 
     $this->payrollModel->update($id, [

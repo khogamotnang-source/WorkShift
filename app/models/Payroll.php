@@ -90,9 +90,34 @@ public function getById($id)
 }
 
 
-    // Lấy hợp đồng đang có hiệu lực của nhân viên
-    public function getActiveContract($employeeId)
+    // Lấy hợp đồng đang có hiệu lực của nhân viên (theo kỳ lương nếu truyền tháng/năm)
+    public function getActiveContract($employeeId, $month = null, $year = null)
     {
+        if ($month !== null && $year !== null) {
+            $periodStart = sprintf('%04d-%02d-01', (int)$year, (int)$month);
+            $periodEnd = date('Y-m-t', strtotime($periodStart));
+
+            $sql = "
+                SELECT *
+                FROM contracts
+                WHERE employee_id = :employee_id
+                  AND status <> 'terminated'
+                  AND start_date <= :period_end
+                  AND (end_date IS NULL OR end_date >= :period_start)
+                ORDER BY start_date DESC, id DESC
+                LIMIT 1
+            ";
+
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':employee_id' => $employeeId,
+                ':period_start' => $periodStart,
+                ':period_end' => $periodEnd
+            ]);
+
+            return $stmt->fetch(PDO::FETCH_OBJ);
+        }
+
         $sql = "
             SELECT *
             FROM contracts
@@ -113,11 +138,13 @@ public function getById($id)
     // Tạo bảng lương
     public function create($data)
     {
-        $totalSalary =
+        $totalSalary = max(
+            0,
             $data['base_salary']
             + $data['allowance']
             + $data['bonus']
-            - $data['deduction'];
+            - $data['deduction']
+        );
 
         $sql = "
             INSERT INTO payrolls (
@@ -304,11 +331,13 @@ public function createBulk($month, $year)
 // Cập nhật bảng lương
 public function update($id, $data)
 {
-    $totalSalary =
+    $totalSalary = max(
+        0,
         (float)$data['base_salary']
         + (float)$data['allowance']
         + (float)$data['bonus']
-        - (float)$data['deduction'];
+        - (float)$data['deduction']
+    );
 
     $sql = "
         UPDATE payrolls SET
