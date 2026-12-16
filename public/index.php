@@ -32,6 +32,28 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+// Kiểm tra CSRF token cho mọi yêu cầu POST sau đăng nhập
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $sessionToken = $_SESSION['csrf_token'] ?? '';
+    $postedToken = $_POST['csrf_token'] ?? '';
+
+    if ($sessionToken === '' || !is_string($postedToken) || !hash_equals($sessionToken, $postedToken)) {
+        http_response_code(403);
+        exit('403 - Yêu cầu không hợp lệ hoặc phiên làm việc đã hết hạn (CSRF).');
+    }
+}
+
+// Kiểm tra CSRF token cho toàn bộ yêu cầu POST
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $submittedToken = $_POST['csrf_token'] ?? '';
+    $sessionToken = $_SESSION['csrf_token'] ?? '';
+
+    if ($sessionToken === '' || !hash_equals($sessionToken, (string)$submittedToken)) {
+        http_response_code(403);
+        exit('403 - Yêu cầu không hợp lệ hoặc phiên làm việc đã hết hạn (CSRF). Vui lòng quay lại và tải lại trang.');
+    }
+}
+
 // Lấy vai trò tài khoản
 $role = $_SESSION['user_role'] ?? '';
 
