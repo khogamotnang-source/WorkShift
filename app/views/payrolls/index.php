@@ -235,15 +235,19 @@ $formatMoney = function ($amount) {
             <i class="fa-solid fa-pen-to-square"></i>
         </a>
 
-        <!-- Xác nhận thanh toán -->
-        <a
-            href="<?= BASE_URL ?>/?page=payrolls&action=payment&id=<?= $payroll->id ?>&status=paid"
-            class="btn-success"
-            onclick="return confirm('Xác nhận đã thanh toán lương cho nhân viên này?')"
-            title="Thanh toán"
+        <!-- Xác nhận thanh toán (gửi bằng POST, không dùng link GET) -->
+        <form
+            method="POST"
+            action="<?= BASE_URL ?>/?page=payrolls&action=payment"
+            style="display:inline;"
+            onsubmit="return confirm('Xác nhận đã thanh toán lương cho nhân viên này?')"
         >
-            <i class="fa-solid fa-money-bill-transfer"></i>
-        </a>
+            <input type="hidden" name="id" value="<?= (int)$payroll->id ?>">
+
+            <button type="submit" class="btn-success" title="Thanh toán">
+                <i class="fa-solid fa-money-bill-transfer"></i>
+            </button>
+        </form>
 
     <?php else: ?>
 

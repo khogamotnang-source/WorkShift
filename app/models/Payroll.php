@@ -328,25 +328,26 @@ public function update($id, $data)
         return $stmt->execute([':id' => $id]);
     }
 
-    // Cập nhật trạng thái thanh toán
-    public function updatePaymentStatus($id, $status)
+    // Xác nhận thanh toán: chỉ chuyển một chiều từ unpaid sang paid
+    // Trả về true nếu có đúng một bảng lương được cập nhật
+    public function markAsPaid($id)
     {
-        $paymentDate = ($status === 'paid') ? date('Y-m-d') : null;
-
         $sql = "
             UPDATE payrolls
-            SET payment_status = :status,
+            SET payment_status = 'paid',
                 payment_date = :payment_date
             WHERE id = :id
+              AND payment_status = 'unpaid'
         ";
 
         $stmt = $this->db->prepare($sql);
 
-        return $stmt->execute([
-            ':status' => $status,
-            ':payment_date' => $paymentDate,
+        $stmt->execute([
+            ':payment_date' => date('Y-m-d'),
             ':id' => $id
         ]);
+
+        return $stmt->rowCount() === 1;
     }
 
     // Thống kê bảng lương

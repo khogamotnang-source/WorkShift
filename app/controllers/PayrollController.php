@@ -271,21 +271,45 @@ public function update()
     exit;
 }
 
-    // Đánh dấu thanh toán
+    // Xác nhận thanh toán bảng lương
+    // Chỉ nhận POST và chỉ cho phép chuyển một chiều unpaid -> paid.
+    // Bảng lương đã thanh toán không thể quay lại trạng thái chưa thanh toán.
     public function payment()
     {
         $this->checkPermission();
 
-        $id = (int)($_GET['id'] ?? 0);
-        $status = $_GET['status'] ?? '';
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            die('Phương thức không được hỗ trợ.');
+        }
 
-        if ($id <= 0 || !in_array($status, ['paid', 'unpaid'], true)) {
+        $id = (int)($_POST['id'] ?? 0);
+
+        if ($id <= 0) {
             die('Thông tin thanh toán không hợp lệ.');
         }
 
-        $this->payrollModel->updatePaymentStatus($id, $status);
+        $payroll = $this->payrollModel->getById($id);
 
-        header('Location: ' . BASE_URL . '/?page=payrolls');
+        if (!$payroll) {
+            die('Không tìm thấy bảng lương.');
+        }
+
+        if ($payroll->payment_status !== 'unpaid') {
+            die('Bảng lương đã được thanh toán, không thể thay đổi trạng thái.');
+        }
+
+        // Câu UPDATE có điều kiện payment_status = 'unpaid'
+        // nên hai yêu cầu gửi cùng lúc cũng chỉ một yêu cầu thành công
+        if (!$this->payrollModel->markAsPaid($id)) {
+            die('Không thể xác nhận thanh toán. Bảng lương có thể đã được xử lý.');
+        }
+
+        header(
+            'Location: ' . BASE_URL .
+            '/?page=payrolls&month=' . (int)$payroll->payroll_month .
+            '&year=' . (int)$payroll->payroll_year
+        );
         exit;
     }
 }
