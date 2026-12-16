@@ -59,6 +59,25 @@ class Employee
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    // Kiểm tra mã nhân viên đã tồn tại (trừ bản ghi hiện tại khi cập nhật)
+    public function codeExists($employeeCode, $excludeId = null)
+    {
+        $sql = "SELECT id FROM employees WHERE employee_code = :employee_code";
+        $params = ['employee_code' => $employeeCode];
+
+        if ($excludeId !== null) {
+            $sql .= " AND id <> :exclude_id";
+            $params['exclude_id'] = (int)$excludeId;
+        }
+
+        $sql .= " LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
+    }
+
     // Lấy thông tin nhân viên theo ID
     public function getById($id)
     {
