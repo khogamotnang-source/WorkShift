@@ -4,10 +4,78 @@
 class EmployeeController extends Controller
 {
     private $employeeModel;
+    private $departmentModel;
+    private $positionModel;
 
     public function __construct()
     {
         $this->employeeModel = $this->model('Employee');
+        $this->departmentModel = $this->model('Department');
+        $this->positionModel = $this->model('Position');
+    }
+
+    // Kiểm tra định dạng ngày Y-m-d hợp lệ
+    private function isValidDate($date)
+    {
+        $dt = DateTime::createFromFormat('Y-m-d', $date);
+        return $dt && $dt->format('Y-m-d') === $date;
+    }
+
+    // Chuẩn hóa và kiểm tra dữ liệu hồ sơ nhân viên dùng chung cho thêm và sửa
+    private function validateAndExtractData($post, $isUpdate = false, $excludeId = null)
+    {
+        $gender = trim($post['gender'] ?? '');
+        $dateOfBirth = trim($post['date_of_birth'] ?? '');
+        $hireDate = trim($post['hire_date'] ?? '');
+        $phone = trim($post['phone'] ?? '');
+        $email = trim($post['email'] ?? '');
+        $departmentId = trim($post['department_id'] ?? '');
+        $positionId = trim($post['position_id'] ?? '');
+        $employmentStatus = $isUpdate
+            ? trim($post['employment_status'] ?? 'working')
+            : 'working';
+
+        $data = [
+            'employee_code' => trim($post['employee_code'] ?? ''),
+            'full_name' => trim($post['full_name'] ?? ''),
+            'gender' => $gender !== '' ? $gender : null,
+            'date_of_birth' => $dateOfBirth !== '' ? $dateOfBirth : null,
+            'phone' => $phone,
+            'email' => $email,
+            'address' => trim($post['address'] ?? ''),
+            'hire_date' => $hireDate !== '' ? $hireDate : null,
+            'department_id' => $departmentId !== '' ? (int)$departmentId : null,
+            'position_id' => $positionId !== '' ? (int)$positionId : null,
+            'employment_status' => $employmentStatus
+        ];
+
+        $error = '';
+
+        if ($data['employee_code'] === '' || $data['full_name'] === '') {
+            $error = 'Vui lòng nhập đầy đủ mã nhân viên và họ tên.';
+        } elseif ($this->employeeModel->codeExists($data['employee_code'], $excludeId)) {
+            $error = 'Mã nhân viên "' . $data['employee_code'] . '" đã tồn tại trong hệ thống.';
+        } elseif ($data['gender'] !== null && !in_array($data['gender'], ['male', 'female', 'other'], true)) {
+            $error = 'Giới tính không hợp lệ.';
+        } elseif ($data['date_of_birth'] !== null && (!$this->isValidDate($data['date_of_birth']) || $data['date_of_birth'] > date('Y-m-d'))) {
+            $error = 'Ngày sinh không hợp lệ.';
+        } elseif ($data['hire_date'] !== null && !$this->isValidDate($data['hire_date'])) {
+            $error = 'Ngày vào làm không hợp lệ.';
+        } elseif ($data['date_of_birth'] !== null && $data['hire_date'] !== null && $data['hire_date'] < $data['date_of_birth']) {
+            $error = 'Ngày vào làm không được nhỏ hơn ngày sinh.';
+        } elseif ($data['phone'] !== '' && !preg_match('/^[0-9+\-\s()]{8,20}$/', $data['phone'])) {
+            $error = 'Số điện thoại không hợp lệ (8-20 ký tự số).';
+        } elseif ($data['email'] !== '' && !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+            $error = 'Địa chỉ email không hợp lệ.';
+        } elseif ($data['department_id'] !== null && !$this->departmentModel->getById($data['department_id'])) {
+            $error = 'Phòng ban được chọn không tồn tại.';
+        } elseif ($data['position_id'] !== null && !$this->positionModel->getById($data['position_id'])) {
+            $error = 'Chức vụ được chọn không tồn tại.';
+        } elseif (!in_array($data['employment_status'], ['working', 'on_leave', 'resigned'], true)) {
+            $error = 'Trạng thái làm việc không hợp lệ.';
+        }
+
+        return [$data, $error];
     }
 
 
@@ -52,12 +120,14 @@ class EmployeeController extends Controller
             die('Không tìm thấy nhân viên.');
         }
 
-        $departmentModel = $this->model('Department');
-        $departments = $departmentModel->getAll();
+        $departments = $this->departmentModel->getAll();
+        $positions = $this->positionModel->getAll();
 
         $this->view('employees/edit', [
             'employee' => $employee,
-            'departments' => $departments
+            'departments' => $departments,
+            'positions' => $positions,
+            'error' => ''
         ]);
     }
 
@@ -75,29 +145,34 @@ class EmployeeController extends Controller
             die('Không tìm thấy nhân viên cần cập nhật.');
         }
 
-        $data = [
-            'employee_code' => trim($_POST['employee_code'] ?? ''),
-            'full_name' => trim($_POST['full_name'] ?? ''),
-            'gender' => !empty($_POST['gender']) ? $_POST['gender'] : null,
-            'date_of_birth' => !empty($_POST['date_of_birth']) ? $_POST['date_of_birth'] : null,
-            'phone' => trim($_POST['phone'] ?? ''),
-            'email' => trim($_POST['email'] ?? ''),
-            'address' => trim($_POST['address'] ?? ''),
-            'hire_date' => !empty($_POST['hire_date']) ? $_POST['hire_date'] : null,
-            'department_id' => !empty($_POST['department_id']) ? $_POST['department_id'] : null,
-            'position_id' => !empty($_POST['position_id']) ? $_POST['position_id'] : null,
-            'employment_status' => $_POST['employment_status'] ?? 'working'
-        ];
+        [$data, $error] = $this->validateAndExtractData($_POST, true, $id);
 
-        if ($data['employee_code'] === '' || $data['full_name'] === '') {
-            die('Mã nhân viên và họ tên không được để trống.');
+        if ($error !== '') {
+            $data['id'] = $id;
+            $this->view('employees/edit', [
+                'employee' => $data,
+                'departments' => $this->departmentModel->getAll(),
+                'positions' => $this->positionModel->getAll(),
+                'error' => $error
+            ]);
+            return;
         }
 
         try {
             $this->employeeModel->update($id, $data);
             $this->redirect('/?page=employees');
         } catch (PDOException $e) {
-            die('Không thể cập nhật nhân viên: ' . htmlspecialchars($e->getMessage()));
+            $data['id'] = $id;
+            $msg = $e->getCode() === '23000'
+                ? 'Mã nhân viên đã tồn tại trong hệ thống.'
+                : 'Không thể cập nhật nhân viên. Vui lòng thử lại.';
+
+            $this->view('employees/edit', [
+                'employee' => $data,
+                'departments' => $this->departmentModel->getAll(),
+                'positions' => $this->positionModel->getAll(),
+                'error' => $msg
+            ]);
         }
     }
 
@@ -127,12 +202,14 @@ class EmployeeController extends Controller
     // Hiển thị form thêm nhân viên
     public function create()
     {
-        $departmentModel = $this->model('Department');
+        $departments = $this->departmentModel->getAll();
+        $positions = $this->positionModel->getAll();
 
-        $departments = $departmentModel->getAll();
-        
         $this->view('employees/create', [
-            'departments' => $departments
+            'departments' => $departments,
+            'positions' => $positions,
+            'old' => ['hire_date' => date('Y-m-d')],
+            'error' => ''
         ]);
     }
 
@@ -144,33 +221,33 @@ class EmployeeController extends Controller
             return;
         }
 
-        $data = [
-            'employee_code' => trim($_POST['employee_code'] ?? ''),
-            'full_name' => trim($_POST['full_name'] ?? ''),
-            'gender' => $_POST['gender'] ?? null,
-            'date_of_birth' => $_POST['date_of_birth'] ?: null,
-            'phone' => trim($_POST['phone'] ?? ''),
-            'email' => trim($_POST['email'] ?? ''),
-            'address' => trim($_POST['address'] ?? ''),
-            'hire_date' => $_POST['hire_date'] ?? date('Y-m-d'),
-            'department_id' => !empty($_POST['department_id']) ? $_POST['department_id'] : null,
-            'position_id' => !empty($_POST['position_id']) ? $_POST['position_id'] : null,
-            'employment_status' => 'working'
-        ];
+        [$data, $error] = $this->validateAndExtractData($_POST, false, null);
 
-        if ($data['employee_code'] === '' || $data['full_name'] === '') {
-            die('Vui lòng nhập mã nhân viên và họ tên.');
+        if ($error !== '') {
+            $this->view('employees/create', [
+                'departments' => $this->departmentModel->getAll(),
+                'positions' => $this->positionModel->getAll(),
+                'old' => $data,
+                'error' => $error
+            ]);
+            return;
         }
 
         try {
             $this->employeeModel->create($data);
             $this->redirect('/?page=employees');
         } catch (PDOException $e) {
-    die(
-        'Lỗi MySQL: ' .
-        htmlspecialchars($e->getMessage())
-    );
-}
+            $msg = $e->getCode() === '23000'
+                ? 'Mã nhân viên đã tồn tại trong hệ thống.'
+                : 'Không thể thêm nhân viên. Vui lòng thử lại.';
+
+            $this->view('employees/create', [
+                'departments' => $this->departmentModel->getAll(),
+                'positions' => $this->positionModel->getAll(),
+                'old' => $data,
+                'error' => $msg
+            ]);
+        }
     }
 
 

@@ -8,6 +8,12 @@
 
 <div class="content-card form-card">
 
+    <?php if (!empty($error)): ?>
+        <div class="login-error">
+            <?= htmlspecialchars($error) ?>
+        </div>
+    <?php endif; ?>
+
     <form method="POST" action="<?= BASE_URL ?>/?page=employees&action=update">
 
         <input type="hidden" name="id"
@@ -80,9 +86,17 @@
         </div>
 
         <div class="form-group">
-            <label>Chức vụ (ID)</label>
-            <input type="number" name="position_id" min="1"
-                   value="<?= htmlspecialchars((string)($employee['position_id'] ?? '')) ?>">
+            <label>Chức vụ</label>
+            <select name="position_id">
+                <option value="">Chọn chức vụ</option>
+                <?php foreach ($positions as $position): ?>
+                    <option
+                        value="<?= (int)$position['id'] ?>"
+                        <?= (string)($employee['position_id'] ?? '') === (string)$position['id'] ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($position['position_name']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
 
         <div class="form-group">
