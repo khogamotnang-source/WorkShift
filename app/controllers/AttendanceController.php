@@ -6,12 +6,14 @@ class AttendanceController extends Controller
     private $attendanceModel;
     private $employeeModel;
     private $departmentModel;
+    private $shiftModel;
 
     public function __construct()
     {
         $this->attendanceModel = $this->model('Attendance');
         $this->employeeModel = $this->model('Employee');
         $this->departmentModel = $this->model('Department');
+        $this->shiftModel = $this->model('Shift');
     }
 
     // Kiểm tra quyền Admin và HR
@@ -159,6 +161,21 @@ public function index()
 
         if (($employee['employment_status'] ?? '') === 'resigned') {
             die('Nhân viên đã nghỉ việc, không thể chấm công.');
+        }
+
+        // Nếu nhân viên có ca làm việc được phân trong ngày và giờ vào vượt quá giờ bắt đầu + phút cho phép,
+        // tự động ghi nhận trạng thái đi muộn khi đang chọn Có mặt
+        if ($status === 'present' && $checkIn !== '') {
+            $assignedShift = $this->shiftModel->getAssignedShiftForEmployee($employeeId, $attendanceDate);
+            if ($assignedShift) {
+                $deadline = strtotime($assignedShift['start_time']) + ((int)$assignedShift['grace_minutes'] * 60);
+                if (strtotime($checkIn) > $deadline) {
+                    $status = 'late';
+                    if ($note === '') {
+                        $note = 'Tự động tính đi muộn theo ' . $assignedShift['shift_name'];
+                    }
+                }
+            }
         }
 
         return [
