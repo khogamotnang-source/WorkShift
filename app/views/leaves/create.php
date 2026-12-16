@@ -13,6 +13,13 @@
 
 <div class="content-card">
 
+    <?php if (!empty($_SESSION['error'])): ?>
+        <div class="login-error">
+            <?= htmlspecialchars($_SESSION['error']) ?>
+        </div>
+        <?php unset($_SESSION['error']); ?>
+    <?php endif; ?>
+
     <form method="POST"
           action="<?= BASE_URL ?>/?page=leaves&action=store">
 
