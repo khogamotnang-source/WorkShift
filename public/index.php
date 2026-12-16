@@ -84,7 +84,19 @@ $permissions = [
     ],
 
     'departments' => [
-        'index' => ['admin', 'hr', 'manager', 'employee']
+        'index' => ['admin', 'hr', 'manager', 'employee'],
+        'store' => ['admin', 'hr'],
+        'edit' => ['admin', 'hr'],
+        'update' => ['admin', 'hr'],
+        'delete' => ['admin', 'hr']
+    ],
+
+    'positions' => [
+        'index' => ['admin', 'hr'],
+        'store' => ['admin', 'hr'],
+        'edit' => ['admin', 'hr'],
+        'update' => ['admin', 'hr'],
+        'delete' => ['admin', 'hr']
     ],
 
 'employees' => [
@@ -198,6 +210,11 @@ switch ($page) {
     case 'departments':
         require_once APP_PATH . '/controllers/DepartmentController.php';
         $controller = new DepartmentController();
+        break;
+
+    case 'positions':
+        require_once APP_PATH . '/controllers/PositionController.php';
+        $controller = new PositionController();
         break;
     
     case 'contracts':

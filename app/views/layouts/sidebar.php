@@ -47,6 +47,16 @@ $isManager = ($userRole === 'manager');
             Quản lý phòng ban
         </a>
 
+        <?php if ($isAdminOrHr): ?>
+
+            <a href="<?= BASE_URL ?>/?page=positions"
+               class="<?= $currentPage === 'positions' ? 'active' : '' ?>">
+                <i class="fa-solid fa-briefcase"></i>
+                <span>Quản lý chức vụ</span>
+            </a>
+
+        <?php endif; ?>
+
         <?php if ($isAdminOrHr || $isManager): ?>
 
             <a href="<?= BASE_URL ?>/?page=leaves"
