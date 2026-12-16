@@ -131,15 +131,18 @@ public function bulkCreate()
         $month = (int)($_POST['payroll_month'] ?? 0);
         $year = (int)($_POST['payroll_year'] ?? 0);
 
+        $overtimeHours = (float)($_POST['overtime_hours'] ?? 0);
         $allowance = (float)($_POST['allowance'] ?? 0);
         $bonus = (float)($_POST['bonus'] ?? 0);
         $deduction = (float)($_POST['deduction'] ?? 0);
+        $applyStatutory = isset($_POST['apply_statutory']);
         $note = trim($_POST['note'] ?? '');
 
         if (
             $employeeId <= 0 ||
             $month < 1 || $month > 12 ||
             $year < 2020 || $year > 2100 ||
+            $overtimeHours < 0 ||
             $allowance < 0 ||
             $bonus < 0 ||
             $deduction < 0
@@ -163,7 +166,16 @@ public function bulkCreate()
             die('Nhân viên chưa có hợp đồng hiệu lực trong kỳ lương được chọn hoặc chưa có mức lương hợp lệ.');
         }
 
-        if ($deduction > (float)$contract->salary + $allowance + $bonus) {
+        $calc = Payroll::calculateComponents(
+            $contract->salary,
+            $overtimeHours,
+            $allowance,
+            $bonus,
+            $deduction,
+            $applyStatutory
+        );
+
+        if ($deduction > (float)$contract->salary + $calc['overtime_pay'] + $allowance + $bonus) {
             die('Khoản khấu trừ không được lớn hơn tổng thu nhập.');
         }
 
@@ -174,9 +186,11 @@ public function bulkCreate()
                 'payroll_month' => $month,
                 'payroll_year' => $year,
                 'base_salary' => $contract->salary,
+                'overtime_hours' => $overtimeHours,
                 'allowance' => $allowance,
                 'bonus' => $bonus,
                 'deduction' => $deduction,
+                'apply_statutory' => $applyStatutory,
                 'note' => $note
             ]);
 
@@ -235,13 +249,16 @@ public function update()
 
     $id = (int)($_POST['id'] ?? 0);
 
+    $overtimeHours = (float)($_POST['overtime_hours'] ?? 0);
     $allowance = (float)($_POST['allowance'] ?? -1);
     $bonus = (float)($_POST['bonus'] ?? -1);
     $deduction = (float)($_POST['deduction'] ?? -1);
+    $applyStatutory = isset($_POST['apply_statutory']);
     $note = trim($_POST['note'] ?? '');
 
     if (
         $id <= 0 ||
+        $overtimeHours < 0 ||
         $allowance < 0 ||
         $bonus < 0 ||
         $deduction < 0
@@ -259,15 +276,26 @@ public function update()
         die('Không thể chỉnh sửa bảng lương đã thanh toán.');
     }
 
-    if ($deduction > (float)$payroll->base_salary + $allowance + $bonus) {
+    $calc = Payroll::calculateComponents(
+        $payroll->base_salary,
+        $overtimeHours,
+        $allowance,
+        $bonus,
+        $deduction,
+        $applyStatutory
+    );
+
+    if ($deduction > (float)$payroll->base_salary + $calc['overtime_pay'] + $allowance + $bonus) {
         die('Khoản khấu trừ không được lớn hơn tổng thu nhập.');
     }
 
     $this->payrollModel->update($id, [
     'base_salary' => $payroll->base_salary,
+    'overtime_hours' => $overtimeHours,
     'allowance' => $allowance,
     'bonus' => $bonus,
     'deduction' => $deduction,
+    'apply_statutory' => $applyStatutory,
     'note' => $note
 ]);
 
@@ -316,6 +344,69 @@ public function update()
             '/?page=payrolls&month=' . (int)$payroll->payroll_month .
             '&year=' . (int)$payroll->payroll_year
         );
+        exit;
+    }
+
+    // Xuất bảng lương ra file CSV (mở trực tiếp bằng Excel)
+    public function export()
+    {
+        $this->checkPermission();
+
+        $month = (int)($_GET['month'] ?? date('n'));
+        $year = (int)($_GET['year'] ?? date('Y'));
+        $keyword = trim($_GET['keyword'] ?? '');
+        $status = $_GET['status'] ?? '';
+
+        if ($month < 1 || $month > 12) {
+            $month = (int)date('n');
+        }
+        if ($year < 2020 || $year > 2100) {
+            $year = (int)date('Y');
+        }
+        if (!in_array($status, ['', 'paid', 'unpaid'], true)) {
+            $status = '';
+        }
+
+        $payrolls = $this->payrollModel->getAll($month, $year, $keyword, $status);
+
+        $filename = sprintf('bang-luong-thang-%02d-%d.csv', $month, $year);
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+
+        fputcsv($out, [
+            'Mã NV', 'Họ và tên', 'Mã hợp đồng', 'Tháng', 'Năm',
+            'Lương cơ bản', 'Giờ OT', 'Tiền OT', 'Phụ cấp', 'Thưởng',
+            'BHXH (10.5%)', 'Thuế TNCN', 'Khấu trừ khác', 'Thực nhận',
+            'Trạng thái', 'Ngày thanh toán', 'Ghi chú'
+        ]);
+
+        foreach ($payrolls as $row) {
+            fputcsv($out, [
+                $row->employee_code,
+                $row->full_name,
+                $row->contract_code,
+                $row->payroll_month,
+                $row->payroll_year,
+                $row->base_salary,
+                $row->overtime_hours ?? 0,
+                $row->overtime_pay ?? 0,
+                $row->allowance,
+                $row->bonus,
+                $row->social_insurance ?? 0,
+                $row->personal_income_tax ?? 0,
+                $row->deduction,
+                $row->total_salary,
+                $row->payment_status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán',
+                $row->payment_date ?? '',
+                $row->note ?? ''
+            ]);
+        }
+
+        fclose($out);
         exit;
     }
 }

@@ -124,11 +124,13 @@ $permissions = [
     'edit' => ['admin', 'hr'],
     'update' => ['admin', 'hr'],
     'payment' => ['admin', 'hr'],
-    'bulkCreate' => ['admin', 'hr']
+    'bulkCreate' => ['admin', 'hr'],
+    'export' => ['admin', 'hr']
 ],
 
 'payroll-reports' => [
-    'index' => ['admin', 'hr']
+    'index' => ['admin', 'hr'],
+    'export' => ['admin', 'hr']
 ],
 
 'shifts' => [

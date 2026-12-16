@@ -82,6 +82,16 @@ $formatMoney = function ($amount) {
         <div class="form-grid">
 
             <div class="form-group">
+                <label>Giờ tăng ca (OT)</label>
+                <input type="number"
+                       name="overtime_hours"
+                       min="0"
+                       step="0.5"
+                       value="<?= (float)($payroll->overtime_hours ?? 0) ?>"
+                       required>
+            </div>
+
+            <div class="form-group">
                 <label>Phụ cấp (VNĐ)</label>
                 <input type="number"
                        name="allowance"
@@ -102,13 +112,25 @@ $formatMoney = function ($amount) {
             </div>
 
             <div class="form-group">
-                <label>Khấu trừ (VNĐ)</label>
+                <label>Khấu trừ khác (VNĐ)</label>
                 <input type="number"
                        name="deduction"
                        min="0"
                        step="1000"
                        value="<?= (float)$payroll->deduction ?>"
                        required>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" name="apply_statutory" value="1"
+                        <?= ((float)($payroll->social_insurance ?? 0) > 0 || (float)($payroll->personal_income_tax ?? 0) > 0) ? 'checked' : '' ?>>
+                    Tự động khấu trừ BHXH (10.5%) &amp; Thuế TNCN
+                </label>
+                <small>
+                    BHXH hiện tại: <?= $formatMoney($payroll->social_insurance ?? 0) ?> |
+                    Thuế TNCN hiện tại: <?= $formatMoney($payroll->personal_income_tax ?? 0) ?>
+                </small>
             </div>
 
             <div class="form-group">

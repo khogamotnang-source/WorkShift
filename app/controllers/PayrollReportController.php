@@ -87,4 +87,51 @@ class PayrollReportController extends Controller
             'yearlyTotalSalary' => $yearlyTotalSalary
         ]);
     }
+
+    // Xuất báo cáo lương theo phòng ban ra file CSV
+    public function export()
+    {
+        $this->checkPermission();
+
+        $month = (int)($_GET['month'] ?? date('n'));
+        $year = (int)($_GET['year'] ?? date('Y'));
+
+        if ($month < 1 || $month > 12) {
+            $month = (int)date('n');
+        }
+        if ($year < 2020 || $year > 2100) {
+            $year = (int)date('Y');
+        }
+
+        $departmentStatistics = $this->reportModel->getDepartmentStatistics($month, $year);
+        $filename = sprintf('bao-cao-luong-phong-ban-%02d-%d.csv', $month, $year);
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+
+        fputcsv($out, [
+            'Phòng ban', 'Số nhân viên', 'Lương cơ bản', 'Phụ cấp',
+            'Thưởng', 'Khấu trừ', 'Tổng quỹ lương', 'Đã thanh toán', 'Chưa thanh toán'
+        ]);
+
+        foreach ($departmentStatistics as $dept) {
+            fputcsv($out, [
+                $dept->department_name ?? 'Chưa phân phòng ban',
+                $dept->total_employees,
+                $dept->base_salary,
+                $dept->allowance,
+                $dept->bonus,
+                $dept->deduction,
+                $dept->total_salary,
+                $dept->paid_salary,
+                $dept->unpaid_salary
+            ]);
+        }
+
+        fclose($out);
+        exit;
+    }
 }
