@@ -94,25 +94,15 @@ public function bulkCreate()
     $month = (int)($_POST['payroll_month'] ?? 0);
     $year = (int)($_POST['payroll_year'] ?? 0);
 
-    if ($month < 2 || $month > 12 || $year < 2020 || $year > 2100) {
+    if ($month < 1 || $month > 12 || $year < 2020 || $year > 2100) {
         die('Tháng hoặc năm không hợp lệ.');
     }
 
     try {
-        $totalCreated = 0;
-        $monthlyResults = [];
-
-        // Tạo bảng lương từ tháng 2 đến tháng được chọn
-        for ($m = 2; $m <= $month; $m++) {
-            $created = $this->payrollModel->createBulk($m, $year);
-
-            $totalCreated += $created;
-            $monthlyResults[] = "Tháng {$m}: {$created} bảng lương";
-        }
+        $created = $this->payrollModel->createBulk($month, $year);
 
         $_SESSION['success_message'] =
-            "Đã tạo {$totalCreated} bảng lương từ tháng 2 đến tháng {$month}/{$year}. "
-            . implode(' | ', $monthlyResults);
+            "Đã tạo {$created} bảng lương cho tháng {$month}/{$year}.";
 
         header(
             'Location: ' . BASE_URL .
