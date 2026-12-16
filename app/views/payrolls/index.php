@@ -20,7 +20,7 @@ $formatMoney = function ($amount) {
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <form method="POST"
               action="<?= BASE_URL ?>/?page=payrolls&action=bulkCreate"
-              onsubmit="confirm('Bạn có chắc chắn muốn tạo bảng lương từ tháng 1 đến tháng được chọn không?');"
+              onsubmit="return confirm('Bạn có chắc chắn muốn tạo bảng lương cho tháng <?= (int)$month ?>/<?= (int)$year ?> không?');"
               style="display:flex; gap:8px; align-items:center;">
 
             <input type="hidden" name="payroll_month"

@@ -200,7 +200,9 @@ public function createBulk($month, $year)
             GROUP BY employee_id
         ) a ON a.employee_id = e.id
 
-        WHERE c.start_date <= :period_end
+        WHERE e.employment_status = 'working'
+          AND c.status <> 'terminated'
+          AND c.start_date <= :period_end
           AND (c.end_date IS NULL OR c.end_date >= :period_start)
           AND c.salary > 0
 
@@ -210,6 +212,7 @@ public function createBulk($month, $year)
               SELECT 1
               FROM contracts c2
               WHERE c2.employee_id = e.id
+                AND c2.status <> 'terminated'
                 AND c2.start_date <= :period_end_2
                 AND (c2.end_date IS NULL OR c2.end_date >= :period_start_2)
                 AND c2.salary > 0
@@ -251,39 +254,49 @@ public function createBulk($month, $year)
 
     $created = 0;
 
-    foreach ($employees as $employee) {
+    try {
+        $this->db->beginTransaction();
 
-        // Công hưởng lương tối đa 25 công
-// Công hưởng lương tối đa 25 công
-$workDays = min(25, (float)$employee->work_days);
+        foreach ($employees as $employee) {
 
-// Không tạo bảng lương nếu nhân viên không có công
-if ($workDays <= 0) {
-    continue;
-}
+            // Công hưởng lương tối đa 25 công
+            $workDays = min(25, (float)$employee->work_days);
 
-// Tính lương theo công thực tế
-        // Tính lương theo công thực tế
-        $dailySalary = (float)$employee->contract_salary / 25;
+            // Không tạo bảng lương nếu nhân viên không có công
+            if ($workDays <= 0) {
+                continue;
+            }
 
-        $baseSalary = round($dailySalary * $workDays, 2);
+            // Tính lương theo công thực tế
+            $dailySalary = (float)$employee->contract_salary / 25;
 
-        $this->create([
-            'employee_id' => $employee->employee_id,
-            'contract_id' => $employee->contract_id,
-            'payroll_month' => $month,
-            'payroll_year' => $year,
-            'base_salary' => $baseSalary,
-            'allowance' => 0,
-            'bonus' => 0,
-            'deduction' => 0,
-            'note' => "Tạo tự động theo {$workDays}/25 công tháng {$month}/{$year}"
-        ]);
+            $baseSalary = round($dailySalary * $workDays, 2);
 
-        $created++;
+            $this->create([
+                'employee_id' => $employee->employee_id,
+                'contract_id' => $employee->contract_id,
+                'payroll_month' => $month,
+                'payroll_year' => $year,
+                'base_salary' => $baseSalary,
+                'allowance' => 0,
+                'bonus' => 0,
+                'deduction' => 0,
+                'note' => "Tạo tự động theo {$workDays}/25 công tháng {$month}/{$year}"
+            ]);
+
+            $created++;
+        }
+
+        $this->db->commit();
+
+        return $created;
+    } catch (Exception $e) {
+        if ($this->db->inTransaction()) {
+            $this->db->rollBack();
+        }
+
+        throw $e;
     }
-
-    return $created;
 }
 
 
