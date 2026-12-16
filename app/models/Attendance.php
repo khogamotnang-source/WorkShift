@@ -231,4 +231,64 @@ public function getMonthlySummary($month, $year, $departmentId = null)
 
     return $stmt->fetchAll(PDO::FETCH_OBJ);
 }
+
+    // Lấy bản ghi chấm công hôm nay của một nhân viên
+    public function getTodayRecord($employeeId, $date = '')
+    {
+        if ($date === '') {
+            $date = date('Y-m-d');
+        }
+
+        $stmt = $this->db->prepare("
+            SELECT *
+            FROM attendances
+            WHERE employee_id = :employee_id
+              AND attendance_date = :attendance_date
+            LIMIT 1
+        ");
+        $stmt->execute([
+            'employee_id' => $employeeId,
+            'attendance_date' => $date
+        ]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // Lịch sử chấm công theo tháng của một nhân viên
+    public function getByEmployee($employeeId, $month, $year)
+    {
+        $stmt = $this->db->prepare("
+            SELECT *
+            FROM attendances
+            WHERE employee_id = :employee_id
+              AND MONTH(attendance_date) = :month
+              AND YEAR(attendance_date) = :year
+            ORDER BY attendance_date DESC
+        ");
+        $stmt->execute([
+            'employee_id' => $employeeId,
+            'month' => (int)$month,
+            'year' => (int)$year
+        ]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Cập nhật giờ ra và số phút làm việc cho bản ghi chấm công hôm nay
+    public function checkOut($id, $checkOutTime, $workMinutes)
+    {
+        $stmt = $this->db->prepare("
+            UPDATE attendances
+            SET check_out = :check_out,
+                work_minutes = :work_minutes
+            WHERE id = :id
+              AND check_out IS NULL
+        ");
+
+        return $stmt->execute([
+            'check_out' => $checkOutTime,
+            'work_minutes' => max(0, (int)$workMinutes),
+            'id' => $id
+        ]);
+    }
 }
