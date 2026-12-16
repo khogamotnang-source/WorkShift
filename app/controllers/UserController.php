@@ -18,6 +18,32 @@ class UserController extends Controller
         return $this->model('User');
     }
 
+    // Chỉ admin được gán quyền HR; HR chỉ gán được manager và employee
+    private function getAssignableRoles()
+    {
+        $currentRole = $_SESSION['user_role'] ?? '';
+
+        return $currentRole === 'admin'
+            ? ['hr', 'manager', 'employee']
+            : ['manager', 'employee'];
+    }
+
+    // Kiểm tra quyền tác động lên tài khoản đích (chặn sửa admin hoặc HR ngang cấp)
+    private function canManageTarget($targetUser)
+    {
+        if (!$targetUser || $targetUser['role'] === 'admin') {
+            return false;
+        }
+
+        $currentRole = $_SESSION['user_role'] ?? '';
+
+        if ($currentRole === 'hr' && $targetUser['role'] === 'hr') {
+            return false;
+        }
+
+        return true;
+    }
+
     // Danh sách tài khoản
     public function index()
     {
@@ -43,6 +69,7 @@ class UserController extends Controller
         $userModel = $this->getUserModel();
 
         $employees = $userModel->getEmployeesWithoutAccount();
+        $assignableRoles = $this->getAssignableRoles();
 
         $error = '';
 
@@ -53,16 +80,14 @@ class UserController extends Controller
             $password = $_POST['password'] ?? '';
             $role = $_POST['role'] ?? 'employee';
 
-            $allowedRoles = ['hr', 'manager', 'employee'];
-
             if ($employeeId === '' || $email === '' || $password === '') {
                 $error = 'Vui lòng nhập đầy đủ thông tin.';
             } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $error = 'Email không hợp lệ.';
             } elseif (strlen($password) < 8) {
                 $error = 'Mật khẩu phải có ít nhất 8 ký tự.';
-            } elseif (!in_array($role, $allowedRoles, true)) {
-                $error = 'Vai trò không hợp lệ.';
+            } elseif (!in_array($role, $assignableRoles, true)) {
+                $error = 'Vai trò không hợp lệ hoặc bạn không có quyền gán vai trò này.';
             } elseif ($userModel->emailExists($email)) {
                 $error = 'Email này đã được sử dụng.';
             } else {
@@ -99,6 +124,7 @@ class UserController extends Controller
 
         $this->view('users/create', [
             'employees' => $employees,
+            'assignableRoles' => $assignableRoles,
             'error' => $error
         ]);
     }
@@ -116,20 +142,25 @@ class UserController extends Controller
         $id = (int)($_POST['id'] ?? 0);
         $role = $_POST['role'] ?? '';
 
-        $allowedRoles = ['hr', 'manager', 'employee'];
+        $allowedRoles = $this->getAssignableRoles();
 
         $userModel = $this->getUserModel();
         $targetUser = $userModel->getById($id);
 
-        if (!$targetUser || $targetUser['role'] === 'admin') {
-            exit('Không thể thay đổi tài khoản này.');
+        if (!$this->canManageTarget($targetUser)) {
+            exit('Bạn không có quyền thay đổi tài khoản này.');
+        }
+
+        if ($id === (int)$_SESSION['user_id']) {
+            exit('Bạn không thể tự thay đổi vai trò tài khoản đang sử dụng.');
         }
 
         if (!in_array($role, $allowedRoles, true)) {
-            exit('Vai trò không hợp lệ.');
+            exit('Vai trò không hợp lệ hoặc vượt quá quyền hạn của bạn.');
         }
 
         $userModel->updateRole($id, $role);
+        $_SESSION['success'] = 'Đã cập nhật vai trò tài khoản.';
 
         header('Location: ' . BASE_URL . '/?page=users');
         exit;
@@ -150,8 +181,8 @@ class UserController extends Controller
         $userModel = $this->getUserModel();
         $targetUser = $userModel->getById($id);
 
-        if (!$targetUser || $targetUser['role'] === 'admin') {
-            exit('Không thể thay đổi tài khoản này.');
+        if (!$this->canManageTarget($targetUser)) {
+            exit('Bạn không có quyền thay đổi tài khoản này.');
         }
 
         $currentUserId = (int)$_SESSION['user_id'];
@@ -164,7 +195,53 @@ class UserController extends Controller
             ? 'inactive'
             : 'active';
 
+        // Không cho mở khóa tài khoản nếu nhân viên liên kết đã nghỉ việc
+        if ($newStatus === 'active' && !empty($targetUser['employee_id'])) {
+            $employee = $this->model('Employee')->getById((int)$targetUser['employee_id']);
+            if ($employee && ($employee['employment_status'] ?? '') === 'resigned') {
+                $_SESSION['error'] = 'Không thể mở khóa tài khoản của nhân viên đã nghỉ việc.';
+                header('Location: ' . BASE_URL . '/?page=users');
+                exit;
+            }
+        }
+
         $userModel->updateStatus($id, $newStatus);
+        $_SESSION['success'] = $newStatus === 'active'
+            ? 'Đã mở khóa tài khoản.'
+            : 'Đã khóa tài khoản.';
+
+        header('Location: ' . BASE_URL . '/?page=users');
+        exit;
+    }
+
+    // Đặt lại mật khẩu cho tài khoản
+    public function resetPassword()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            exit('Phương thức không được hỗ trợ.');
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+        $newPassword = $_POST['password'] ?? '';
+
+        $userModel = $this->getUserModel();
+        $targetUser = $userModel->getById($id);
+
+        if (!$this->canManageTarget($targetUser)) {
+            exit('Bạn không có quyền đặt lại mật khẩu cho tài khoản này.');
+        }
+
+        if (strlen($newPassword) < 8) {
+            $_SESSION['error'] = 'Mật khẩu mới phải có ít nhất 8 ký tự.';
+            header('Location: ' . BASE_URL . '/?page=users');
+            exit;
+        }
+
+        $userModel->updatePassword($id, $newPassword);
+        $_SESSION['success'] = 'Đã đặt lại mật khẩu cho tài khoản ' . $targetUser['email'] . '.';
 
         header('Location: ' . BASE_URL . '/?page=users');
         exit;

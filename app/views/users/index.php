@@ -13,6 +13,20 @@
 
 <div class="content-card">
 
+    <?php if (!empty($_SESSION['error'])): ?>
+        <div class="login-error">
+            <?= htmlspecialchars($_SESSION['error']) ?>
+        </div>
+        <?php unset($_SESSION['error']); ?>
+    <?php endif; ?>
+
+    <?php if (!empty($_SESSION['success'])): ?>
+        <div class="status-active" style="padding:10px 14px; margin-bottom:16px; border-radius:6px; display:block;">
+            <?= htmlspecialchars($_SESSION['success']) ?>
+        </div>
+        <?php unset($_SESSION['success']); ?>
+    <?php endif; ?>
+
     <form method="GET" action="<?= BASE_URL ?>/" class="search-form">
         <input type="hidden" name="page" value="users">
 
@@ -87,7 +101,13 @@
                             </td>
 
                             <td>
-                                <?php if ($user['role'] !== 'admin'): ?>
+                                <?php
+                                $currentRole = $_SESSION['user_role'] ?? '';
+                                $canManage = $user['role'] !== 'admin'
+                                    && !($currentRole === 'hr' && $user['role'] === 'hr');
+                                ?>
+
+                                <?php if ($canManage): ?>
 
                                     <form method="POST"
                                           action="<?= BASE_URL ?>/?page=users&action=updateRole"
@@ -98,7 +118,9 @@
                                                value="<?= (int)$user['id'] ?>">
 
                                         <select name="role">
-                                            <option value="hr" <?= $user['role'] === 'hr' ? 'selected' : '' ?>>HR</option>
+                                            <?php if ($currentRole === 'admin'): ?>
+                                                <option value="hr" <?= $user['role'] === 'hr' ? 'selected' : '' ?>>HR</option>
+                                            <?php endif; ?>
                                             <option value="manager" <?= $user['role'] === 'manager' ? 'selected' : '' ?>>Manager</option>
                                             <option value="employee" <?= $user['role'] === 'employee' ? 'selected' : '' ?>>Employee</option>
                                         </select>
@@ -122,8 +144,29 @@
                                         </button>
                                     </form>
 
+                                    <form method="POST"
+                                          action="<?= BASE_URL ?>/?page=users&action=resetPassword"
+                                          class="inline-form"
+                                          onsubmit="return confirm('Đặt lại mật khẩu cho tài khoản này?')">
+
+                                        <input type="hidden"
+                                               name="id"
+                                               value="<?= (int)$user['id'] ?>">
+
+                                        <input type="password"
+                                               name="password"
+                                               minlength="8"
+                                               placeholder="Mật khẩu mới"
+                                               required
+                                               style="width:120px;">
+
+                                        <button type="submit" class="btn-small">
+                                            Đặt lại MK
+                                        </button>
+                                    </form>
+
                                 <?php else: ?>
-                                    <span>Quản trị hệ thống</span>
+                                    <span><?= $user['role'] === 'admin' ? 'Quản trị hệ thống' : 'Nhân sự (HR)' ?></span>
                                 <?php endif; ?>
                             </td>
                         </tr>
