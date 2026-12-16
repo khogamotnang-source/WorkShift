@@ -71,4 +71,23 @@ class Controller
         header('Location: ' . BASE_URL . $url);
         exit;
     }
+
+    // Trả về department_id của trưởng phòng nếu vai trò là manager, ngược lại trả null
+    protected function getManagedDepartmentId()
+    {
+        if (($_SESSION['user_role'] ?? '') !== 'manager') {
+            return null;
+        }
+
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
+        if ($employeeId <= 0) {
+            return 0;
+        }
+
+        $db = Database::connect();
+        $stmt = $db->prepare("SELECT department_id FROM employees WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $employeeId]);
+
+        return (int)($stmt->fetchColumn() ?: 0);
+    }
 }

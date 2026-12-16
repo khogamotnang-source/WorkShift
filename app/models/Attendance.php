@@ -147,8 +147,8 @@ class Attendance
         return $stmt->execute([$id]);
     }
 
-    // Thống kê chấm công
-    public function getStatistics($date = '')
+    // Thống kê chấm công (có thể lọc theo phòng ban)
+    public function getStatistics($date = '', $departmentId = null)
     {
         if ($date === '') {
             $date = date('Y-m-d');
@@ -157,22 +157,30 @@ class Attendance
         $sql = "
             SELECT
                 COUNT(*) AS total,
-                SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) AS present,
-                SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) AS late,
-                SUM(CASE WHEN status = 'absent' THEN 1 ELSE 0 END) AS absent,
-                SUM(CASE WHEN status = 'leave' THEN 1 ELSE 0 END) AS leave_count
-            FROM attendances
-            WHERE attendance_date = ?
+                SUM(CASE WHEN a.status = 'present' THEN 1 ELSE 0 END) AS present,
+                SUM(CASE WHEN a.status = 'late' THEN 1 ELSE 0 END) AS late,
+                SUM(CASE WHEN a.status = 'absent' THEN 1 ELSE 0 END) AS absent,
+                SUM(CASE WHEN a.status = 'leave' THEN 1 ELSE 0 END) AS leave_count
+            FROM attendances a
+            INNER JOIN employees e ON a.employee_id = e.id
+            WHERE a.attendance_date = :date
         ";
 
+        $params = ['date' => $date];
+
+        if ($departmentId !== null) {
+            $sql .= " AND e.department_id = :department_id";
+            $params['department_id'] = (int)$departmentId;
+        }
+
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([$date]);
+        $stmt->execute($params);
 
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    // Thống kê số công theo tháng của từng nhân viên
-public function getMonthlySummary($month, $year)
+    // Thống kê số công theo tháng của từng nhân viên (có thể lọc theo phòng ban)
+public function getMonthlySummary($month, $year, $departmentId = null)
 {
     $sql = "
         SELECT
@@ -200,16 +208,26 @@ public function getMonthlySummary($month, $year)
             AND MONTH(a.attendance_date) = :month
             AND YEAR(a.attendance_date) = :year
         WHERE e.employment_status = 'working'
+    ";
+
+    $params = [
+        'month' => $month,
+        'year' => $year
+    ];
+
+    if ($departmentId !== null) {
+        $sql .= " AND e.department_id = :department_id";
+        $params['department_id'] = (int)$departmentId;
+    }
+
+    $sql .= "
         GROUP BY e.id, e.employee_code, e.full_name
         ORDER BY e.employee_code ASC
     ";
 
     $stmt = $this->db->prepare($sql);
 
-    $stmt->execute([
-        'month' => $month,
-        'year' => $year
-    ]);
+    $stmt->execute($params);
 
     return $stmt->fetchAll(PDO::FETCH_OBJ);
 }

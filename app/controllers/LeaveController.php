@@ -10,12 +10,13 @@ class LeaveController extends Controller
         $this->leaveModel = $this->model('LeaveRequest');
     }
 
-    // Kiểm tra quyền Admin, HR
+    // Kiểm tra quyền Admin, HR hoặc Manager
     private function checkPermission()
     {
         $role = $_SESSION['user_role'] ?? '';
 
-        if (!in_array($role, ['admin', 'hr'])) {
+        if (!in_array($role, ['admin', 'hr', 'manager'], true)) {
+            http_response_code(403);
             die('Bạn không có quyền thực hiện chức năng này.');
         }
     }
@@ -34,9 +35,12 @@ class LeaveController extends Controller
             $status = '';
         }
 
+        $managedDeptId = $this->getManagedDepartmentId();
+
         $leaveRequests = $this->leaveModel->getAll(
             $keyword,
-            $status
+            $status,
+            $managedDeptId
         );
 
         $this->view('leaves/index', [
@@ -73,6 +77,21 @@ class LeaveController extends Controller
             return;
         }
 
+        $managedDeptId = $this->getManagedDepartmentId();
+        if ($managedDeptId !== null) {
+            if ((int)($request['department_id'] ?? 0) !== $managedDeptId) {
+                $_SESSION['error'] = 'Bạn chỉ được duyệt đơn nghỉ phép của nhân viên trong phòng ban mình.';
+                $this->redirect('/?page=leaves');
+                return;
+            }
+
+            if ((int)$request['employee_id'] === (int)($_SESSION['employee_id'] ?? 0)) {
+                $_SESSION['error'] = 'Bạn không thể tự duyệt đơn nghỉ phép của chính mình.';
+                $this->redirect('/?page=leaves');
+                return;
+            }
+        }
+
         $result = $this->leaveModel->updateStatus(
             $id,
             $status,
@@ -93,7 +112,7 @@ public function create()
 {
     $role = $_SESSION['user_role'] ?? '';
 
-    if (!in_array($role, ['admin', 'hr', 'employee'])) {
+    if (!in_array($role, ['admin', 'hr', 'manager', 'employee'])) {
         die('Bạn không có quyền gửi đơn nghỉ phép.');
     }
 
@@ -120,7 +139,7 @@ public function store()
 {
     $role = $_SESSION['user_role'] ?? '';
 
-    if (!in_array($role, ['employee','admin', 'hr'])) {
+    if (!in_array($role, ['employee', 'manager', 'admin', 'hr'])) {
         die('Bạn không có quyền gửi đơn nghỉ phép.');
     }
 
@@ -192,7 +211,7 @@ public function store()
     {
         $role = $_SESSION['user_role'] ?? '';
 
-        if (!in_array($role, ['admin', 'hr', 'employee'])) {
+        if (!in_array($role, ['admin', 'hr', 'manager', 'employee'])) {
             die('Bạn không có quyền truy cập chức năng này.');
         }
 
@@ -220,7 +239,7 @@ public function store()
     {
         $role = $_SESSION['user_role'] ?? '';
 
-        if (!in_array($role, ['admin', 'hr', 'employee'])) {
+        if (!in_array($role, ['admin', 'hr', 'manager', 'employee'])) {
             die('Bạn không có quyền thực hiện chức năng này.');
         }
 
