@@ -89,7 +89,10 @@ $permissions = [
 'attendances' => [
     'index' => ['admin', 'hr'],
     'create' => ['admin', 'hr'],
-    'store' => ['admin', 'hr']
+    'store' => ['admin', 'hr'],
+    'edit' => ['admin', 'hr'],
+    'update' => ['admin', 'hr'],
+    'delete' => ['admin', 'hr']
 ],
 
 'payrolls' => [

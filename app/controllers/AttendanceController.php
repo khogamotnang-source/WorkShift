@@ -117,25 +117,17 @@ public function index()
         ]);
     }
 
-    // Lưu bản ghi chấm công
-    public function store()
+    // Chuẩn hóa và kiểm tra dữ liệu chấm công dùng chung cho thêm và sửa
+    private function validateAttendanceInput($post)
     {
-        $this->checkPermission();
-
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            header('Location: ' . BASE_URL . '/?page=attendances');
-            exit;
-        }
-
-        $employeeId = (int)($_POST['employee_id'] ?? 0);
-        $attendanceDate = trim($_POST['attendance_date'] ?? '');
-        $checkIn = trim($_POST['check_in'] ?? '');
-        $checkOut = trim($_POST['check_out'] ?? '');
-        $status = $_POST['status'] ?? 'present';
-        $note = trim($_POST['note'] ?? '');
+        $employeeId = (int)($post['employee_id'] ?? 0);
+        $attendanceDate = trim($post['attendance_date'] ?? '');
+        $checkIn = trim($post['check_in'] ?? '');
+        $checkOut = trim($post['check_out'] ?? '');
+        $status = $post['status'] ?? 'present';
+        $note = trim($post['note'] ?? '');
 
         $allowedStatuses = ['present', 'late', 'absent', 'leave', 'half_day'];
-
         $dateObject = DateTime::createFromFormat('Y-m-d', $attendanceDate);
 
         if (
@@ -145,6 +137,18 @@ public function index()
             !in_array($status, $allowedStatuses, true)
         ) {
             die('Dữ liệu chấm công không hợp lệ.');
+        }
+
+        if ($checkIn !== '' && !preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $checkIn)) {
+            die('Định dạng giờ vào không hợp lệ.');
+        }
+
+        if ($checkOut !== '' && !preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $checkOut)) {
+            die('Định dạng giờ ra không hợp lệ.');
+        }
+
+        if ($checkIn !== '' && $checkOut !== '' && strtotime($checkOut) < strtotime($checkIn)) {
+            die('Giờ ra không được nhỏ hơn giờ vào.');
         }
 
         $employee = $this->employeeModel->getById($employeeId);
@@ -157,17 +161,32 @@ public function index()
             die('Nhân viên đã nghỉ việc, không thể chấm công.');
         }
 
-        try {
-            $this->attendanceModel->create([
-                'employee_id' => $employeeId,
-                'attendance_date' => $attendanceDate,
-                'check_in' => $checkIn,
-                'check_out' => $checkOut,
-                'status' => $status,
-                'note' => $note
-            ]);
+        return [
+            'employee_id' => $employeeId,
+            'attendance_date' => $attendanceDate,
+            'check_in' => $checkIn,
+            'check_out' => $checkOut,
+            'status' => $status,
+            'note' => $note
+        ];
+    }
 
+    // Lưu bản ghi chấm công
+    public function store()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             header('Location: ' . BASE_URL . '/?page=attendances');
+            exit;
+        }
+
+        $data = $this->validateAttendanceInput($_POST);
+
+        try {
+            $this->attendanceModel->create($data);
+
+            header('Location: ' . BASE_URL . '/?page=attendances&date=' . urlencode($data['attendance_date']));
             exit;
 
         } catch (PDOException $e) {
@@ -177,6 +196,87 @@ public function index()
 
             throw $e;
         }
+    }
+
+    // Hiển thị form sửa chấm công
+    public function edit()
+    {
+        $this->checkPermission();
+
+        $id = (int)($_GET['id'] ?? 0);
+
+        if ($id <= 0) {
+            header('Location: ' . BASE_URL . '/?page=attendances');
+            exit;
+        }
+
+        $attendance = $this->attendanceModel->getById($id);
+
+        if (!$attendance) {
+            die('Không tìm thấy bản ghi chấm công.');
+        }
+
+        $employees = $this->employeeModel->getAll('', true);
+
+        $this->view('attendances/edit', [
+            'attendance' => $attendance,
+            'employees' => $employees
+        ]);
+    }
+
+    // Cập nhật bản ghi chấm công
+    public function update()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . BASE_URL . '/?page=attendances');
+            exit;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+
+        if ($id <= 0 || !$this->attendanceModel->getById($id)) {
+            die('Không tìm thấy bản ghi chấm công.');
+        }
+
+        $data = $this->validateAttendanceInput($_POST);
+
+        try {
+            $this->attendanceModel->update($id, $data);
+
+            header('Location: ' . BASE_URL . '/?page=attendances&date=' . urlencode($data['attendance_date']));
+            exit;
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                die('Nhân viên này đã có bản ghi chấm công trong ngày được chọn.');
+            }
+
+            throw $e;
+        }
+    }
+
+    // Xóa bản ghi chấm công
+    public function delete()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . BASE_URL . '/?page=attendances');
+            exit;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+        $attendance = $id > 0 ? $this->attendanceModel->getById($id) : null;
+
+        if (!$attendance) {
+            die('Không tìm thấy bản ghi chấm công.');
+        }
+
+        $this->attendanceModel->delete($id);
+
+        header('Location: ' . BASE_URL . '/?page=attendances&date=' . urlencode($attendance['attendance_date']));
+        exit;
     }
 
 }
