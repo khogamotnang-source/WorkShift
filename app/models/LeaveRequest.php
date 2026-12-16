@@ -107,22 +107,139 @@ class LeaveRequest
         ]);
     }
 
-    // Duyệt hoặc từ chối đơn nghỉ phép
-    public function updateStatus($id, $status, $approverId)
+    // Kiểm tra đơn nghỉ phép bị trùng hoặc chồng ngày (đang chờ duyệt hoặc đã duyệt)
+    public function hasOverlappingRequest($employeeId, $startDate, $endDate)
     {
         $stmt = $this->db->prepare("
-            UPDATE leave_requests
-            SET
-                status = :status,
-                approved_by = :approved_by
+            SELECT id
+            FROM leave_requests
+            WHERE employee_id = :employee_id
+              AND status IN ('pending', 'approved')
+              AND start_date <= :end_date
+              AND end_date >= :start_date
+            LIMIT 1
+        ");
+
+        $stmt->execute([
+            'employee_id' => $employeeId,
+            'start_date' => $startDate,
+            'end_date' => $endDate
+        ]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
+    }
+
+    // Danh sách đơn nghỉ phép của riêng một nhân viên
+    public function getByEmployee($employeeId)
+    {
+        $stmt = $this->db->prepare("
+            SELECT
+                lr.*,
+                u.full_name AS approver_name
+            FROM leave_requests lr
+            LEFT JOIN users u ON lr.approved_by = u.id
+            WHERE lr.employee_id = :employee_id
+            ORDER BY lr.created_at DESC
+        ");
+
+        $stmt->execute(['employee_id' => $employeeId]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // Hủy đơn nghỉ phép khi đang ở trạng thái chờ duyệt
+    public function cancel($id, $employeeId)
+    {
+        $stmt = $this->db->prepare("
+            DELETE FROM leave_requests
             WHERE id = :id
+              AND employee_id = :employee_id
               AND status = 'pending'
         ");
 
-        return $stmt->execute([
-            'status' => $status,
-            'approved_by' => $approverId,
-            'id' => $id
+        $stmt->execute([
+            'id' => $id,
+            'employee_id' => $employeeId
         ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    // Duyệt hoặc từ chối đơn nghỉ phép (nếu duyệt thì đồng bộ sang bảng chấm công)
+    public function updateStatus($id, $status, $approverId)
+    {
+        try {
+            $this->db->beginTransaction();
+
+            $stmt = $this->db->prepare("
+                SELECT *
+                FROM leave_requests
+                WHERE id = :id
+                  AND status = 'pending'
+                FOR UPDATE
+            ");
+            $stmt->execute(['id' => $id]);
+            $request = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$request) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            $update = $this->db->prepare("
+                UPDATE leave_requests
+                SET
+                    status = :status,
+                    approved_by = :approved_by
+                WHERE id = :id
+                  AND status = 'pending'
+            ");
+
+            $update->execute([
+                'status' => $status,
+                'approved_by' => $approverId,
+                'id' => $id
+            ]);
+
+            if ($status === 'approved') {
+                $syncStmt = $this->db->prepare("
+                    INSERT IGNORE INTO attendances (
+                        employee_id,
+                        attendance_date,
+                        status,
+                        note,
+                        created_by
+                    ) VALUES (
+                        :employee_id,
+                        :attendance_date,
+                        'leave',
+                        :note,
+                        :created_by
+                    )
+                ");
+
+                $current = new DateTime($request['start_date']);
+                $end = new DateTime($request['end_date']);
+                $end->modify('+1 day');
+
+                while ($current < $end) {
+                    $syncStmt->execute([
+                        'employee_id' => $request['employee_id'],
+                        'attendance_date' => $current->format('Y-m-d'),
+                        'note' => 'Nghỉ phép đã duyệt #' . $id,
+                        'created_by' => $approverId
+                    ]);
+                    $current->modify('+1 day');
+                }
+            }
+
+            $this->db->commit();
+            return true;
+        } catch (Exception $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 }

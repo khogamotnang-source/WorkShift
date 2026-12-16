@@ -54,6 +54,8 @@ $permissions = [
     'updateStatus' => ['admin', 'hr'],
     'create' => ['admin', 'hr', 'employee'],
     'store' => ['admin', 'hr', 'employee'],
+    'myLeaves' => ['admin', 'hr', 'employee'],
+    'cancel' => ['admin', 'hr', 'employee'],
 ],
     'dashboard' => [
         'index' => ['admin', 'hr', 'manager', 'employee']

@@ -122,21 +122,30 @@ public function store()
 
     $employeeId = (int)($_SESSION['employee_id'] ?? 0);
 
-    $startDate = $_POST['start_date'] ?? '';
-    $endDate = $_POST['end_date'] ?? '';
+    $startDate = trim($_POST['start_date'] ?? '');
+    $endDate = trim($_POST['end_date'] ?? '');
     $reason = trim($_POST['reason'] ?? '');
 
     if ($employeeId <= 0) {
         die('Tài khoản chưa được liên kết với hồ sơ nhân viên.');
     }
 
+    $startObj = DateTime::createFromFormat('Y-m-d', $startDate);
+    $endObj = DateTime::createFromFormat('Y-m-d', $endDate);
+
     if (
-        empty($startDate) ||
-        empty($endDate) ||
+        !$startObj || $startObj->format('Y-m-d') !== $startDate ||
+        !$endObj || $endObj->format('Y-m-d') !== $endDate ||
         empty($reason) ||
         $endDate < $startDate
     ) {
-        $_SESSION['error'] = 'Vui lòng nhập đầy đủ thông tin và kiểm tra ngày nghỉ.';
+        $_SESSION['error'] = 'Vui lòng nhập đầy đủ lý do và ngày nghỉ hợp lệ (ngày kết thúc >= ngày bắt đầu).';
+        $this->redirect('/?page=leaves&action=create');
+        return;
+    }
+
+    if ($this->leaveModel->hasOverlappingRequest($employeeId, $startDate, $endDate)) {
+        $_SESSION['error'] = 'Khoảng thời gian này bị trùng với đơn nghỉ phép đã gửi hoặc đã duyệt trước đó.';
         $this->redirect('/?page=leaves&action=create');
         return;
     }
@@ -150,13 +159,67 @@ public function store()
 
     if ($result) {
         $_SESSION['success'] = 'Gửi đơn nghỉ phép thành công. Vui lòng chờ duyệt.';
-        $this->redirect('/?page=dashboard');
+        $this->redirect('/?page=leaves&action=myLeaves');
         return;
     }
 
     $_SESSION['error'] = 'Không thể gửi đơn nghỉ phép.';
     $this->redirect('/?page=leaves&action=create');
 }
+
+    // Danh sách đơn nghỉ phép của chính nhân viên đang đăng nhập
+    public function myLeaves()
+    {
+        $role = $_SESSION['user_role'] ?? '';
+
+        if (!in_array($role, ['admin', 'hr', 'employee'])) {
+            die('Bạn không có quyền truy cập chức năng này.');
+        }
+
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
+
+        if ($employeeId <= 0) {
+            die('Tài khoản chưa được liên kết với hồ sơ nhân viên.');
+        }
+
+        $leaveRequests = $this->leaveModel->getByEmployee($employeeId);
+
+        $this->view('leaves/my-leaves', [
+            'leaveRequests' => $leaveRequests
+        ]);
+    }
+
+    // Nhân viên tự hủy đơn đang chờ duyệt
+    public function cancel()
+    {
+        $role = $_SESSION['user_role'] ?? '';
+
+        if (!in_array($role, ['admin', 'hr', 'employee'])) {
+            die('Bạn không có quyền thực hiện chức năng này.');
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=leaves&action=myLeaves');
+            return;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
+
+        if ($id <= 0 || $employeeId <= 0) {
+            $_SESSION['error'] = 'Thông tin đơn nghỉ phép không hợp lệ.';
+            $this->redirect('/?page=leaves&action=myLeaves');
+            return;
+        }
+
+        $cancelled = $this->leaveModel->cancel($id, $employeeId);
+
+        $_SESSION[$cancelled ? 'success' : 'error'] = $cancelled
+            ? 'Đã hủy đơn nghỉ phép.'
+            : 'Không thể hủy đơn (đơn không tồn tại hoặc đã được xử lý).';
+
+        $this->redirect('/?page=leaves&action=myLeaves');
+    }
 
 
 }

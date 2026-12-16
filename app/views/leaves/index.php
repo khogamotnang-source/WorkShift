@@ -8,6 +8,20 @@
 
 <div class="content-card">
 
+    <?php if (!empty($_SESSION['error'])): ?>
+        <div class="login-error">
+            <?= htmlspecialchars($_SESSION['error']) ?>
+        </div>
+        <?php unset($_SESSION['error']); ?>
+    <?php endif; ?>
+
+    <?php if (!empty($_SESSION['success'])): ?>
+        <div class="status-active" style="padding:10px 14px; margin-bottom:16px; border-radius:6px; display:block;">
+            <?= htmlspecialchars($_SESSION['success']) ?>
+        </div>
+        <?php unset($_SESSION['success']); ?>
+    <?php endif; ?>
+
     <form method="GET" action="" class="search-form">
         <input type="hidden" name="page" value="leaves">
 

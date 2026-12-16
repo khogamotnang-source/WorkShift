@@ -94,6 +94,12 @@ $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
                 <span>Gửi đơn nghỉ phép</span>
             </a>
 
+            <a href="<?= BASE_URL ?>/?page=leaves&action=myLeaves"
+               class="<?= ($currentPage === 'leaves' && ($_GET['action'] ?? 'index') === 'myLeaves') ? 'active' : '' ?>">
+                <i class="fa-solid fa-list-check"></i>
+                <span>Đơn nghỉ của tôi</span>
+            </a>
+
         <?php endif; ?>
 
     </nav>
