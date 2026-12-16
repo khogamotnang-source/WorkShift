@@ -80,6 +80,7 @@ $getValue = function ($employee, $key) {
             <select name="status" required>
                 <option value="present">Có mặt</option>
                 <option value="late">Đi muộn</option>
+                <option value="half_day">Làm nửa ngày</option>
                 <option value="absent">Vắng mặt</option>
                 <option value="leave">Nghỉ phép</option>
             </select>

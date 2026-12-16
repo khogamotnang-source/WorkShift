@@ -134,7 +134,7 @@ public function index()
         $status = $_POST['status'] ?? 'present';
         $note = trim($_POST['note'] ?? '');
 
-        $allowedStatuses = ['present', 'late', 'absent', 'leave'];
+        $allowedStatuses = ['present', 'late', 'absent', 'leave', 'half_day'];
 
         $dateObject = DateTime::createFromFormat('Y-m-d', $attendanceDate);
 
