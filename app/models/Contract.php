@@ -310,6 +310,13 @@ public function renew($id, $data, $userId = null)
             throw new Exception('Không thể gia hạn hợp đồng đã chấm dứt.');
         }
 
+        // Kiểm tra nhân viên còn làm việc hay không
+        $empStmt = $this->db->prepare("SELECT employment_status FROM employees WHERE id = :id");
+        $empStmt->execute(['id' => $oldContract['employee_id']]);
+        if ($empStmt->fetchColumn() === 'resigned') {
+            throw new Exception('Không thể gia hạn hợp đồng cho nhân viên đã nghỉ việc.');
+        }
+
         // Kiểm tra thông tin mới
         if (
             empty($data['contract_code']) ||
@@ -318,13 +325,17 @@ public function renew($id, $data, $userId = null)
             empty($data['end_date']) ||
             !isset($data['salary']) ||
             !is_numeric($data['salary']) ||
-            $data['salary'] < 0
+            (float)$data['salary'] <= 0
         ) {
-            throw new Exception('Thông tin gia hạn không hợp lệ.');
+            throw new Exception('Thông tin gia hạn không hợp lệ (lương cơ bản phải lớn hơn 0).');
         }
 
         if ($data['end_date'] < $data['start_date']) {
             throw new Exception('Ngày kết thúc phải sau ngày bắt đầu.');
+        }
+
+        if (!empty($oldContract['end_date']) && $data['start_date'] < $oldContract['end_date']) {
+            throw new Exception('Ngày bắt đầu gia hạn không được nhỏ hơn ngày kết thúc hợp đồng cũ (' . $oldContract['end_date'] . ').');
         }
 
         // Lưu lịch sử hợp đồng cũ và mới
