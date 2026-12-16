@@ -115,7 +115,7 @@
             <form
                 method="POST"
                 action="<?= BASE_URL ?>/?page=employees&action=delete"
-                onsubmit="return confirm('Bạn có chắc chắn muốn ngừng hoạt động nhân viên này? Tài khoản liên kết sẽ bị khóa.');"
+                onsubmit="return confirm('Bạn có chắc chắn muốn ngừng hoạt động nhân viên này? Tài khoản liên kết sẽ bị khóa và hợp đồng đang hiệu lực sẽ bị chấm dứt.');"
             >
                 <input
                     type="hidden"
