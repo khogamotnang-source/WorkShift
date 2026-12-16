@@ -89,6 +89,19 @@ $getValue = function ($employee, $key) {
             </div>
 
             <div class="form-group">
+                <label>Giờ tăng ca (OT)</label>
+
+                <input
+                    type="number"
+                    name="overtime_hours"
+                    min="0"
+                    step="0.5"
+                    value="0"
+                    placeholder="Nhập số giờ OT"
+                >
+            </div>
+
+            <div class="form-group">
                 <label>Phụ cấp (VNĐ)</label>
 
                 <input
@@ -115,7 +128,7 @@ $getValue = function ($employee, $key) {
             </div>
 
             <div class="form-group">
-                <label>Khấu trừ (VNĐ)</label>
+                <label>Khấu trừ khác (VNĐ)</label>
 
                 <input
                     type="number"
@@ -125,6 +138,13 @@ $getValue = function ($employee, $key) {
                     value="0"
                     placeholder="Nhập tiền khấu trừ"
                 >
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" name="apply_statutory" value="1" checked>
+                    Tự động khấu trừ BHXH (10.5%) &amp; Thuế TNCN
+                </label>
             </div>
 
         </div>

@@ -40,6 +40,12 @@ $formatMoney = function ($amount) {
             <i class="fa-solid fa-plus"></i>
             Tạo lương thủ công
         </a>
+
+        <a href="<?= BASE_URL ?>/?page=payrolls&action=export&month=<?= (int)$month ?>&year=<?= (int)$year ?>&keyword=<?= urlencode((string)$keyword) ?>&status=<?= urlencode((string)$status) ?>"
+           class="btn-secondary">
+            <i class="fa-solid fa-file-excel"></i>
+            Xuất Excel (CSV)
+        </a>
     </div>
 </div>
 
@@ -167,8 +173,11 @@ $formatMoney = function ($amount) {
                     <th>Mã nhân viên</th>
                     <th>Nhân viên</th>
                     <th>Lương cơ bản</th>
+                    <th>Tăng ca (OT)</th>
                     <th>Phụ cấp</th>
                     <th>Thưởng</th>
+                    <th>BHXH</th>
+                    <th>Thuế TNCN</th>
                     <th>Khấu trừ</th>
                     <th>Thực nhận</th>
                     <th>Trạng thái</th>
@@ -197,9 +206,20 @@ $formatMoney = function ($amount) {
 
                             <td><?= $formatMoney($payroll->base_salary) ?></td>
 
+                            <td>
+                                <?= $formatMoney($payroll->overtime_pay ?? 0) ?>
+                                <?php if ((float)($payroll->overtime_hours ?? 0) > 0): ?>
+                                    <br><small>(<?= (float)$payroll->overtime_hours ?>h)</small>
+                                <?php endif; ?>
+                            </td>
+
                             <td><?= $formatMoney($payroll->allowance) ?></td>
 
                             <td><?= $formatMoney($payroll->bonus) ?></td>
+
+                            <td><?= $formatMoney($payroll->social_insurance ?? 0) ?></td>
+
+                            <td><?= $formatMoney($payroll->personal_income_tax ?? 0) ?></td>
 
                             <td><?= $formatMoney($payroll->deduction) ?></td>
 
@@ -266,7 +286,7 @@ $formatMoney = function ($amount) {
                 <?php else: ?>
 
                     <tr>
-                        <td colspan="10" style="text-align:center; padding:30px;">
+                        <td colspan="13" style="text-align:center; padding:30px;">
                             <i class="fa-solid fa-money-bill-wave"></i>
                             <p>Chưa có bảng lương trong tháng này.</p>
                         </td>

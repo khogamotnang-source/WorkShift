@@ -8,6 +8,84 @@ class Payroll
     public function __construct()
     {
         $this->db = Database::connect();
+        $this->ensureExtendedColumns();
+    }
+
+    // Bổ sung các cột tăng ca, BHXH, thuế TNCN nếu bảng payrolls chưa có
+    private function ensureExtendedColumns()
+    {
+        $existing = $this->db->query("SHOW COLUMNS FROM payrolls")->fetchAll(PDO::FETCH_COLUMN);
+
+        $columns = [
+            'overtime_hours' => "ALTER TABLE payrolls ADD COLUMN overtime_hours DECIMAL(6,2) NOT NULL DEFAULT 0.00 AFTER base_salary",
+            'overtime_pay' => "ALTER TABLE payrolls ADD COLUMN overtime_pay DECIMAL(15,2) NOT NULL DEFAULT 0.00 AFTER overtime_hours",
+            'social_insurance' => "ALTER TABLE payrolls ADD COLUMN social_insurance DECIMAL(15,2) NOT NULL DEFAULT 0.00 AFTER bonus",
+            'personal_income_tax' => "ALTER TABLE payrolls ADD COLUMN personal_income_tax DECIMAL(15,2) NOT NULL DEFAULT 0.00 AFTER social_insurance",
+        ];
+
+        foreach ($columns as $name => $alterSql) {
+            if (!in_array($name, $existing, true)) {
+                $this->db->exec($alterSql);
+            }
+        }
+    }
+
+    // Tính thuế TNCN lũy tiến từng phần (giảm trừ bản thân 11.000.000 đ/tháng)
+    public static function calculatePersonalIncomeTax($taxableIncome)
+    {
+        if ($taxableIncome <= 0) {
+            return 0.0;
+        }
+
+        $brackets = [
+            [5000000, 0.05],
+            [5000000, 0.10],
+            [8000000, 0.15],
+            [14000000, 0.20],
+            [20000000, 0.25],
+            [28000000, 0.30],
+            [PHP_FLOAT_MAX, 0.35],
+        ];
+
+        $tax = 0.0;
+        $remaining = (float)$taxableIncome;
+
+        foreach ($brackets as [$limit, $rate]) {
+            if ($remaining <= 0) {
+                break;
+            }
+            $chunk = min($remaining, $limit);
+            $tax += $chunk * $rate;
+            $remaining -= $chunk;
+        }
+
+        return round($tax, 0);
+    }
+
+    // Tính tiền tăng ca (hệ số 1.5 trên 200 giờ chuẩn/tháng), BHXH (10.5%), thuế TNCN và thực nhận
+    public static function calculateComponents($baseSalary, $overtimeHours, $allowance, $bonus, $deduction, $applyStatutory = true)
+    {
+        $base = (float)$baseSalary;
+        $otHours = max(0.0, (float)$overtimeHours);
+        $allow = max(0.0, (float)$allowance);
+        $bon = max(0.0, (float)$bonus);
+        $ded = max(0.0, (float)$deduction);
+
+        $overtimePay = round(($base / 200) * 1.5 * $otHours, 0);
+        $socialInsurance = $applyStatutory ? round($base * 0.105, 0) : 0.0;
+
+        $taxableIncome = max(0.0, ($base + $overtimePay + $allow + $bon) - $socialInsurance - 11000000);
+        $pit = $applyStatutory ? self::calculatePersonalIncomeTax($taxableIncome) : 0.0;
+
+        $totalSalary = max(0.0, $base + $overtimePay + $allow + $bon - $ded - $socialInsurance - $pit);
+
+        return [
+            'overtime_hours' => $otHours,
+            'overtime_pay' => $overtimePay,
+            'social_insurance' => $socialInsurance,
+            'personal_income_tax' => $pit,
+            'total_salary' => $totalSalary,
+        ];
     }
 
     // Lấy danh sách bảng lương
@@ -138,12 +216,13 @@ public function getById($id)
     // Tạo bảng lương
     public function create($data)
     {
-        $totalSalary = max(
-            0,
-            $data['base_salary']
-            + $data['allowance']
-            + $data['bonus']
-            - $data['deduction']
+        $calc = self::calculateComponents(
+            $data['base_salary'],
+            $data['overtime_hours'] ?? 0,
+            $data['allowance'],
+            $data['bonus'],
+            $data['deduction'],
+            $data['apply_statutory'] ?? true
         );
 
         $sql = "
@@ -153,8 +232,12 @@ public function getById($id)
                 payroll_month,
                 payroll_year,
                 base_salary,
+                overtime_hours,
+                overtime_pay,
                 allowance,
                 bonus,
+                social_insurance,
+                personal_income_tax,
                 deduction,
                 total_salary,
                 payment_status,
@@ -165,8 +248,12 @@ public function getById($id)
                 :payroll_month,
                 :payroll_year,
                 :base_salary,
+                :overtime_hours,
+                :overtime_pay,
                 :allowance,
                 :bonus,
+                :social_insurance,
+                :personal_income_tax,
                 :deduction,
                 :total_salary,
                 'unpaid',
@@ -182,10 +269,14 @@ public function getById($id)
             ':payroll_month' => $data['payroll_month'],
             ':payroll_year' => $data['payroll_year'],
             ':base_salary' => $data['base_salary'],
+            ':overtime_hours' => $calc['overtime_hours'],
+            ':overtime_pay' => $calc['overtime_pay'],
             ':allowance' => $data['allowance'],
             ':bonus' => $data['bonus'],
+            ':social_insurance' => $calc['social_insurance'],
+            ':personal_income_tax' => $calc['personal_income_tax'],
             ':deduction' => $data['deduction'],
-            ':total_salary' => $totalSalary,
+            ':total_salary' => $calc['total_salary'],
             ':note' => $data['note']
         ]);
     }
@@ -331,18 +422,23 @@ public function createBulk($month, $year)
 // Cập nhật bảng lương
 public function update($id, $data)
 {
-    $totalSalary = max(
-        0,
-        (float)$data['base_salary']
-        + (float)$data['allowance']
-        + (float)$data['bonus']
-        - (float)$data['deduction']
+    $calc = self::calculateComponents(
+        $data['base_salary'],
+        $data['overtime_hours'] ?? 0,
+        $data['allowance'],
+        $data['bonus'],
+        $data['deduction'],
+        $data['apply_statutory'] ?? true
     );
 
     $sql = "
         UPDATE payrolls SET
+            overtime_hours = :overtime_hours,
+            overtime_pay = :overtime_pay,
             allowance = :allowance,
             bonus = :bonus,
+            social_insurance = :social_insurance,
+            personal_income_tax = :personal_income_tax,
             deduction = :deduction,
             total_salary = :total_salary,
             note = :note
@@ -353,10 +449,14 @@ public function update($id, $data)
     $stmt = $this->db->prepare($sql);
 
     return $stmt->execute([
+        ':overtime_hours' => $calc['overtime_hours'],
+        ':overtime_pay' => $calc['overtime_pay'],
         ':allowance' => $data['allowance'],
         ':bonus' => $data['bonus'],
+        ':social_insurance' => $calc['social_insurance'],
+        ':personal_income_tax' => $calc['personal_income_tax'],
         ':deduction' => $data['deduction'],
-        ':total_salary' => $totalSalary,
+        ':total_salary' => $calc['total_salary'],
         ':note' => $data['note'],
         ':id' => $id
     ]);

@@ -78,6 +78,12 @@ foreach ($departmentStatistics as $item) {
             Xem báo cáo
         </button>
 
+        <a href="<?= BASE_URL ?>/?page=payroll-reports&action=export&month=<?= (int)$month ?>&year=<?= (int)$year ?>"
+           class="btn-secondary">
+            <i class="fa-solid fa-file-excel"></i>
+            Xuất Excel (CSV)
+        </a>
+
     </form>
 </div>
 
