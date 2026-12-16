@@ -4,6 +4,7 @@ $formatMoney = function ($amount) {
     return number_format((float)$amount, 0, ',', '.') . ' đ';
 };
 
+$isAdminOrHr = !empty($isAdminOrHr);
 $attendanceStats = $attendanceStats ?? [];
 $payrollStats = $payrollStats ?? [];
 $departmentStats = $departmentStats ?? [];
@@ -67,14 +68,25 @@ foreach ($departmentStats as $department) {
         <p>Lượt chấm công trong ngày</p>
     </div>
 
-    <div class="stat-card">
-        <div class="stat-top">
-            <span>Tài khoản</span>
-            <div class="stat-icon"><i class="fa-solid fa-user-shield"></i></div>
+    <?php if ($isAdminOrHr): ?>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span>Tài khoản</span>
+                <div class="stat-icon"><i class="fa-solid fa-user-shield"></i></div>
+            </div>
+            <h2><?= number_format($totalUsers) ?></h2>
+            <p>Tổng tài khoản hệ thống</p>
         </div>
-        <h2><?= number_format($totalUsers) ?></h2>
-        <p>Tổng tài khoản hệ thống</p>
-    </div>
+    <?php else: ?>
+        <div class="stat-card">
+            <div class="stat-top">
+                <span>Ngày công tháng <?= date('m') ?></span>
+                <div class="stat-icon"><i class="fa-solid fa-calendar-day"></i></div>
+            </div>
+            <h2><?= number_format((int)($myAttendanceDays ?? 0)) ?></h2>
+            <p>Ngày đã chấm công của bạn</p>
+        </div>
+    <?php endif; ?>
 
 </div>
 
@@ -156,79 +168,79 @@ foreach ($departmentStats as $department) {
         </div>
     </div>
 
-    <div class="content-card">
-        <div class="section-heading">
-            <div>
-                <h3>Tiền lương tháng <?= date('m/Y') ?></h3>
-                <p>Tổng quan thanh toán lương</p>
+    <?php if ($isAdminOrHr): ?>
+        <div class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h3>Tiền lương tháng <?= date('m/Y') ?></h3>
+                    <p>Tổng quan thanh toán lương</p>
+                </div>
+                <i class="fa-solid fa-wallet"></i>
             </div>
-            <i class="fa-solid fa-wallet"></i>
-        </div>
 
-        <div class="salary-total">
-            <span>Tổng quỹ lương</span>
-            <strong><?= $formatMoney($totalSalary) ?></strong>
-        </div>
-
-        <div class="salary-row">
-            <span>Đã thanh toán</span>
-            <strong class="text-success">
-                <?= $formatMoney($paidSalary) ?>
-            </strong>
-        </div>
-
-        <div class="salary-row">
-            <span>Chưa thanh toán</span>
-            <strong class="text-warning">
-                <?= $formatMoney($unpaidSalary) ?>
-            </strong>
-        </div>
-
-        <a href="<?= BASE_URL ?>/?page=payrolls"
-           class="dashboard-link">
-            Xem bảng lương
-            <i class="fa-solid fa-arrow-right"></i>
-        </a>
-    </div>
-
-    <div class="content-card">
-        <div class="section-heading">
-            <div>
-                <h3>Hợp đồng lao động</h3>
-                <p>Tự động cập nhật trạng thái hết hạn</p>
+            <div class="salary-total">
+                <span>Tổng quỹ lương</span>
+                <strong><?= $formatMoney($totalSalary) ?></strong>
             </div>
-            <i class="fa-solid fa-file-contract"></i>
+
+            <div class="salary-row">
+                <span>Đã thanh toán</span>
+                <strong class="text-success">
+                    <?= $formatMoney($paidSalary) ?>
+                </strong>
+            </div>
+
+            <div class="salary-row">
+                <span>Chưa thanh toán</span>
+                <strong class="text-warning">
+                    <?= $formatMoney($unpaidSalary) ?>
+                </strong>
+            </div>
+
+            <a href="<?= BASE_URL ?>/?page=payrolls"
+               class="dashboard-link">
+                Xem bảng lương
+                <i class="fa-solid fa-arrow-right"></i>
+            </a>
         </div>
 
-        <div class="salary-row">
-            <span>Đang hiệu lực</span>
-            <strong class="text-success">
-                <?= number_format((int)($contractStats['active_count'] ?? 0)) ?>
-            </strong>
-        </div>
+        <div class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h3>Hợp đồng lao động</h3>
+                    <p>Tự động cập nhật trạng thái hết hạn</p>
+                </div>
+                <i class="fa-solid fa-file-contract"></i>
+            </div>
 
-        <div class="salary-row">
-            <span>Sắp hết hạn (30 ngày)</span>
-            <strong class="text-warning">
-                <?= number_format((int)($contractStats['expiring_count'] ?? 0)) ?>
-            </strong>
-        </div>
+            <div class="salary-row">
+                <span>Đang hiệu lực</span>
+                <strong class="text-success">
+                    <?= number_format((int)($contractStats['active_count'] ?? 0)) ?>
+                </strong>
+            </div>
 
-        <div class="salary-row">
-            <span>Đã hết hạn</span>
-            <strong>
-                <?= number_format((int)($contractStats['expired_count'] ?? 0)) ?>
-            </strong>
-        </div>
+            <div class="salary-row">
+                <span>Sắp hết hạn (30 ngày)</span>
+                <strong class="text-warning">
+                    <?= number_format((int)($contractStats['expiring_count'] ?? 0)) ?>
+                </strong>
+            </div>
 
-        <?php if (in_array($_SESSION['user_role'] ?? '', ['admin', 'hr'], true)): ?>
+            <div class="salary-row">
+                <span>Đã hết hạn</span>
+                <strong>
+                    <?= number_format((int)($contractStats['expired_count'] ?? 0)) ?>
+                </strong>
+            </div>
+
             <a href="<?= BASE_URL ?>/?page=contracts"
                class="dashboard-link">
                 Quản lý hợp đồng
                 <i class="fa-solid fa-arrow-right"></i>
             </a>
-        <?php endif; ?>
-    </div>
+        </div>
+    <?php endif; ?>
 
 </div>
 

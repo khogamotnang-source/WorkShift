@@ -6,6 +6,9 @@ class DashboardController extends Controller
     public function index()
     {
         $db = Database::connect();
+        $role = $_SESSION['user_role'] ?? '';
+        $isAdminOrHr = in_array($role, ['admin', 'hr'], true);
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
 
         // 1. Tổng nhân viên đang làm việc
         $totalEmployees = $db->query("
@@ -20,11 +23,10 @@ class DashboardController extends Controller
             FROM departments
         ")->fetchColumn();
 
-        // 3. Tổng tài khoản
-        $totalUsers = $db->query("
-            SELECT COUNT(*)
-            FROM users
-        ")->fetchColumn();
+        // 3. Tổng tài khoản (chỉ Admin/HR)
+        $totalUsers = $isAdminOrHr
+            ? $db->query("SELECT COUNT(*) FROM users")->fetchColumn()
+            : 0;
 
         // 4. Tổng lượt chấm công hôm nay
         $totalAttendance = $db->query("
@@ -44,20 +46,27 @@ class DashboardController extends Controller
             WHERE attendance_date = CURDATE()
         ")->fetch(PDO::FETCH_ASSOC);
 
-        // 6. Số đơn nghỉ phép đang chờ duyệt
+        // 6. Số đơn nghỉ phép đang chờ duyệt (toàn công ty với Admin/HR, cá nhân với nhân viên)
         $pendingLeaves = 0;
 
-        $leaveCheck = $db->query("SHOW TABLES LIKE 'leave_requests'");
-
-        if ($leaveCheck->rowCount() > 0) {
+        if ($isAdminOrHr) {
             $pendingLeaves = $db->query("
                 SELECT COUNT(*)
                 FROM leave_requests
                 WHERE status = 'pending'
             ")->fetchColumn();
+        } elseif ($employeeId > 0) {
+            $stmt = $db->prepare("
+                SELECT COUNT(*)
+                FROM leave_requests
+                WHERE employee_id = :employee_id
+                  AND status = 'pending'
+            ");
+            $stmt->execute(['employee_id' => $employeeId]);
+            $pendingLeaves = $stmt->fetchColumn();
         }
 
-        // 7. Thống kê tiền lương tháng hiện tại
+        // 7. Thống kê tiền lương tháng hiện tại (chỉ Admin/HR)
         $month = (int)date('n');
         $year = (int)date('Y');
 
@@ -67,9 +76,7 @@ class DashboardController extends Controller
             'unpaid_salary' => 0
         ];
 
-        $payrollCheck = $db->query("SHOW TABLES LIKE 'payrolls'");
-
-        if ($payrollCheck->rowCount() > 0) {
+        if ($isAdminOrHr) {
             $stmt = $db->prepare("
                 SELECT
                     COALESCE(SUM(total_salary), 0) AS total_salary,
@@ -107,12 +114,32 @@ class DashboardController extends Controller
             ORDER BY total_employees DESC
         ")->fetchAll(PDO::FETCH_ASSOC);
 
-        // 9. Tự động cập nhật và thống kê hợp đồng lao động
+        // 9. Tự động cập nhật hợp đồng hết hạn; chỉ truyền thống kê hợp đồng cho Admin/HR
         $contractModel = $this->model('Contract');
         $contractModel->updateExpiredContracts();
-        $contractStats = $contractModel->getStatistics();
+        $contractStats = $isAdminOrHr ? $contractModel->getStatistics() : [];
+
+        // 10. Số công trong tháng của cá nhân (dành cho nhân viên thường)
+        $myAttendanceDays = 0;
+        if (!$isAdminOrHr && $employeeId > 0) {
+            $stmt = $db->prepare("
+                SELECT COUNT(*)
+                FROM attendances
+                WHERE employee_id = :employee_id
+                  AND MONTH(attendance_date) = :month
+                  AND YEAR(attendance_date) = :year
+                  AND status IN ('present', 'late', 'half_day')
+            ");
+            $stmt->execute([
+                'employee_id' => $employeeId,
+                'month' => $month,
+                'year' => $year
+            ]);
+            $myAttendanceDays = (int)$stmt->fetchColumn();
+        }
 
         $this->view('dashboard/index', [
+            'isAdminOrHr' => $isAdminOrHr,
             'totalEmployees' => $totalEmployees,
             'totalDepartments' => $totalDepartments,
             'totalUsers' => $totalUsers,
@@ -121,7 +148,8 @@ class DashboardController extends Controller
             'pendingLeaves' => $pendingLeaves,
             'payrollStats' => $payrollStats,
             'departmentStats' => $departmentStats,
-            'contractStats' => $contractStats
+            'contractStats' => $contractStats,
+            'myAttendanceDays' => $myAttendanceDays
         ]);
     }
 }
