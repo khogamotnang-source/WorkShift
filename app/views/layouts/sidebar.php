@@ -51,7 +51,7 @@ $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
             </a>
 
             <a href="<?= BASE_URL ?>/?page=leaves"
-               class="<?= $currentPage === 'leaves' ? 'active' : '' ?>">
+               class="<?= ($currentPage === 'leaves' && ($_GET['action'] ?? 'index') !== 'create') ? 'active' : '' ?>">
                 <i class="fa-solid fa-calendar-check"></i>
                 <span>Quản lý nghỉ phép</span>
             </a>
@@ -82,6 +82,16 @@ $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
                class="<?= $currentPage === 'attendances' ? 'active' : '' ?>">
                 <i class="fa-solid fa-clock"></i>
                 <span>Quản lý chấm công</span>
+            </a>
+
+        <?php endif; ?>
+
+        <?php if (in_array($userRole, ['admin', 'hr', 'employee'], true)): ?>
+
+            <a href="<?= BASE_URL ?>/?page=leaves&action=create"
+               class="<?= ($currentPage === 'leaves' && ($_GET['action'] ?? 'index') === 'create') ? 'active' : '' ?>">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>Gửi đơn nghỉ phép</span>
             </a>
 
         <?php endif; ?>

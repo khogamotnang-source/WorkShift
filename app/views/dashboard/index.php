@@ -122,11 +122,19 @@ foreach ($departmentStats as $department) {
             <span>Đơn chờ duyệt</span>
         </div>
 
-        <a href="<?= BASE_URL ?>/?page=leaves"
-           class="dashboard-link">
-            Xem danh sách đơn nghỉ phép
-            <i class="fa-solid fa-arrow-right"></i>
-        </a>
+        <?php if (in_array($_SESSION['user_role'] ?? '', ['admin', 'hr'], true)): ?>
+            <a href="<?= BASE_URL ?>/?page=leaves"
+               class="dashboard-link">
+                Xem danh sách đơn nghỉ phép
+                <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        <?php elseif (($_SESSION['user_role'] ?? '') === 'employee'): ?>
+            <a href="<?= BASE_URL ?>/?page=leaves&action=create"
+               class="dashboard-link">
+                Gửi đơn nghỉ phép
+                <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        <?php endif; ?>
     </div>
 
 </div>
