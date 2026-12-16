@@ -246,4 +246,36 @@ class UserController extends Controller
         header('Location: ' . BASE_URL . '/?page=users');
         exit;
     }
+
+    // Người dùng tự đổi mật khẩu cá nhân
+    public function changePassword()
+    {
+        $error = '';
+        $success = '';
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $currentPassword = $_POST['current_password'] ?? '';
+            $newPassword = $_POST['new_password'] ?? '';
+            $confirmPassword = $_POST['confirm_password'] ?? '';
+
+            $userModel = $this->getUserModel();
+            $user = $userModel->getById((int)$_SESSION['user_id']);
+
+            if (!$user || !password_verify($currentPassword, $user['password'])) {
+                $error = 'Mật khẩu hiện tại không chính xác.';
+            } elseif (strlen($newPassword) < 8) {
+                $error = 'Mật khẩu mới phải có ít nhất 8 ký tự.';
+            } elseif ($newPassword !== $confirmPassword) {
+                $error = 'Xác nhận mật khẩu mới không khớp.';
+            } else {
+                $userModel->updatePassword((int)$user['id'], $newPassword);
+                $success = 'Đổi mật khẩu thành công.';
+            }
+        }
+
+        $this->view('users/change-password', [
+            'error' => $error,
+            'success' => $success
+        ]);
+    }
 }

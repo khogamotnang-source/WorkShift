@@ -409,4 +409,19 @@ public function update()
         fclose($out);
         exit;
     }
+
+    // Cổng tự phục vụ: xem phiếu lương cá nhân
+    public function myPayrolls()
+    {
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
+        if ($employeeId <= 0) {
+            die('Tài khoản chưa được liên kết với hồ sơ nhân viên.');
+        }
+
+        $payrolls = $this->payrollModel->getByEmployee($employeeId);
+
+        $this->view('payrolls/my-payrolls', [
+            'payrolls' => $payrolls
+        ]);
+    }
 }

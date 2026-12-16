@@ -66,7 +66,7 @@ $isManager = ($userRole === 'manager');
             </a>
 
             <a href="<?= BASE_URL ?>/?page=attendances"
-               class="<?= $currentPage === 'attendances' ? 'active' : '' ?>">
+               class="<?= ($currentPage === 'attendances' && ($_GET['action'] ?? 'index') !== 'myAttendance') ? 'active' : '' ?>">
                 <i class="fa-solid fa-clock"></i>
                 <span>Quản lý chấm công</span>
             </a>
@@ -94,7 +94,7 @@ $isManager = ($userRole === 'manager');
             </a>
 
             <a href="<?= BASE_URL ?>/?page=payrolls"
-               class="<?= $currentPage === 'payrolls' ? 'active' : '' ?>">
+               class="<?= ($currentPage === 'payrolls' && ($_GET['action'] ?? 'index') !== 'myPayrolls') ? 'active' : '' ?>">
                 <i class="fa-solid fa-money-bill-wave"></i>
                 <span>Quản lý tiền lương</span>
             </a>
@@ -125,6 +125,24 @@ $isManager = ($userRole === 'manager');
                class="<?= ($currentPage === 'leaves' && ($_GET['action'] ?? 'index') === 'myLeaves') ? 'active' : '' ?>">
                 <i class="fa-solid fa-list-check"></i>
                 <span>Đơn nghỉ của tôi</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=attendances&action=myAttendance"
+               class="<?= ($currentPage === 'attendances' && ($_GET['action'] ?? 'index') === 'myAttendance') ? 'active' : '' ?>">
+                <i class="fa-solid fa-fingerprint"></i>
+                <span>Chấm công của tôi</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=payrolls&action=myPayrolls"
+               class="<?= ($currentPage === 'payrolls' && ($_GET['action'] ?? 'index') === 'myPayrolls') ? 'active' : '' ?>">
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+                <span>Phiếu lương của tôi</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=users&action=changePassword"
+               class="<?= ($currentPage === 'users' && ($_GET['action'] ?? 'index') === 'changePassword') ? 'active' : '' ?>">
+                <i class="fa-solid fa-key"></i>
+                <span>Đổi mật khẩu</span>
             </a>
 
         <?php endif; ?>

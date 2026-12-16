@@ -520,4 +520,24 @@ public function update($id, $data)
 
         return $stmt->fetch(PDO::FETCH_OBJ);
     }
+
+    // Lấy danh sách phiếu lương của riêng một nhân viên
+    public function getByEmployee($employeeId)
+    {
+        $sql = "
+            SELECT
+                p.*,
+                c.contract_code,
+                c.contract_type
+            FROM payrolls p
+            INNER JOIN contracts c ON p.contract_id = c.id
+            WHERE p.employee_id = :employee_id
+            ORDER BY p.payroll_year DESC, p.payroll_month DESC
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([':employee_id' => $employeeId]);
+
+        return $stmt->fetchAll(PDO::FETCH_OBJ);
+    }
 }

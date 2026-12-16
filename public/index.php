@@ -114,7 +114,8 @@ $permissions = [
         'create' => ['admin', 'hr'],
         'updateRole' => ['admin', 'hr'],
         'toggleStatus' => ['admin', 'hr'],
-        'resetPassword' => ['admin', 'hr']
+        'resetPassword' => ['admin', 'hr'],
+        'changePassword' => ['admin', 'hr', 'manager', 'employee']
     ],
 'personnel' => [
     'index' => ['admin', 'hr']
@@ -126,7 +127,10 @@ $permissions = [
     'store' => ['admin', 'hr'],
     'edit' => ['admin', 'hr'],
     'update' => ['admin', 'hr'],
-    'delete' => ['admin', 'hr']
+    'delete' => ['admin', 'hr'],
+    'myAttendance' => ['admin', 'hr', 'manager', 'employee'],
+    'checkIn' => ['admin', 'hr', 'manager', 'employee'],
+    'checkOut' => ['admin', 'hr', 'manager', 'employee']
 ],
 
 'payrolls' => [
@@ -137,7 +141,8 @@ $permissions = [
     'update' => ['admin', 'hr'],
     'payment' => ['admin', 'hr'],
     'bulkCreate' => ['admin', 'hr'],
-    'export' => ['admin', 'hr']
+    'export' => ['admin', 'hr'],
+    'myPayrolls' => ['admin', 'hr', 'manager', 'employee']
 ],
 
 'payroll-reports' => [

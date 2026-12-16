@@ -302,4 +302,117 @@ public function index()
         exit;
     }
 
+    // Cổng tự phục vụ: xem bảng công cá nhân & tự check-in/check-out
+    public function myAttendance()
+    {
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
+        if ($employeeId <= 0) {
+            die('Tài khoản chưa được liên kết với hồ sơ nhân viên.');
+        }
+
+        $month = (int)($_GET['month'] ?? date('n'));
+        $year = (int)($_GET['year'] ?? date('Y'));
+        if ($month < 1 || $month > 12) {
+            $month = (int)date('n');
+        }
+        if ($year < 2020 || $year > 2100) {
+            $year = (int)date('Y');
+        }
+
+        $today = date('Y-m-d');
+        $todayRecord = $this->attendanceModel->getTodayRecord($employeeId, $today);
+        $todayShift = $this->shiftModel->getAssignedShiftForEmployee($employeeId, $today);
+        $records = $this->attendanceModel->getByEmployee($employeeId, $month, $year);
+
+        $this->view('attendances/my-attendance', [
+            'todayRecord' => $todayRecord,
+            'todayShift' => $todayShift,
+            'records' => $records,
+            'month' => $month,
+            'year' => $year
+        ]);
+    }
+
+    // Nhân viên tự Check-in hôm nay
+    public function checkIn()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=attendances&action=myAttendance');
+            return;
+        }
+
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
+        if ($employeeId <= 0) {
+            die('Tài khoản chưa được liên kết với hồ sơ nhân viên.');
+        }
+
+        $today = date('Y-m-d');
+        if ($this->attendanceModel->getTodayRecord($employeeId, $today)) {
+            $_SESSION['error'] = 'Bạn đã chấm công hôm nay rồi.';
+            $this->redirect('/?page=attendances&action=myAttendance');
+            return;
+        }
+
+        $nowTime = date('H:i:s');
+        $status = 'present';
+        $note = 'Tự check-in';
+
+        $assignedShift = $this->shiftModel->getAssignedShiftForEmployee($employeeId, $today);
+        if ($assignedShift) {
+            $deadline = strtotime($assignedShift['start_time']) + ((int)$assignedShift['grace_minutes'] * 60);
+            if (strtotime($nowTime) > $deadline) {
+                $status = 'late';
+                $note = 'Tự check-in muộn (' . $assignedShift['shift_name'] . ')';
+            }
+        }
+
+        $this->attendanceModel->create([
+            'employee_id' => $employeeId,
+            'attendance_date' => $today,
+            'check_in' => $nowTime,
+            'check_out' => '',
+            'status' => $status,
+            'note' => $note
+        ]);
+
+        $_SESSION['success'] = 'Check-in thành công lúc ' . substr($nowTime, 0, 5) . '.';
+        $this->redirect('/?page=attendances&action=myAttendance');
+    }
+
+    // Nhân viên tự Check-out hôm nay
+    public function checkOut()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=attendances&action=myAttendance');
+            return;
+        }
+
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
+        if ($employeeId <= 0) {
+            die('Tài khoản chưa được liên kết với hồ sơ nhân viên.');
+        }
+
+        $today = date('Y-m-d');
+        $record = $this->attendanceModel->getTodayRecord($employeeId, $today);
+
+        if (!$record || empty($record['check_in'])) {
+            $_SESSION['error'] = 'Bạn chưa check-in hôm nay.';
+            $this->redirect('/?page=attendances&action=myAttendance');
+            return;
+        }
+
+        if (!empty($record['check_out'])) {
+            $_SESSION['error'] = 'Bạn đã check-out hôm nay rồi.';
+            $this->redirect('/?page=attendances&action=myAttendance');
+            return;
+        }
+
+        $nowTime = date('H:i:s');
+        $workMinutes = (int)floor((strtotime($nowTime) - strtotime($record['check_in'])) / 60);
+
+        $this->attendanceModel->checkOut((int)$record['id'], $nowTime, $workMinutes);
+        $_SESSION['success'] = 'Check-out thành công lúc ' . substr($nowTime, 0, 5) . '.';
+        $this->redirect('/?page=attendances&action=myAttendance');
+    }
+
 }
