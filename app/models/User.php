@@ -56,12 +56,17 @@ class User
 
         $params = [];
 
+        // Mỗi placeholder dùng tên riêng vì PDO tắt emulate prepares
         if ($keyword !== '') {
-            $sql .= " WHERE u.full_name LIKE :keyword
-                      OR u.email LIKE :keyword
-                      OR e.employee_code LIKE :keyword";
+            $sql .= " WHERE u.full_name LIKE :name
+                      OR u.email LIKE :email
+                      OR e.employee_code LIKE :code";
 
-            $params[':keyword'] = '%' . $keyword . '%';
+            $search = '%' . $keyword . '%';
+
+            $params[':name'] = $search;
+            $params[':email'] = $search;
+            $params[':code'] = $search;
         }
 
         $sql .= " ORDER BY u.id DESC";

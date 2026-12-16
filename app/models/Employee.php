@@ -25,25 +25,30 @@ class Employee
                 ON e.position_id = p.id
         ";
 
-        if (!empty($keyword)) {
+        $params = [];
+
+        // Mỗi placeholder dùng tên riêng vì PDO tắt emulate prepares
+        if ($keyword !== '') {
             $sql .= "
                 WHERE
-                    e.employee_code LIKE :keyword
-                    OR e.full_name LIKE :keyword
-                    OR e.email LIKE :keyword
-                    OR e.phone LIKE :keyword
+                    e.employee_code LIKE :code
+                    OR e.full_name LIKE :name
+                    OR e.email LIKE :email
+                    OR e.phone LIKE :phone
             ";
+
+            $search = '%' . $keyword . '%';
+
+            $params['code'] = $search;
+            $params['name'] = $search;
+            $params['email'] = $search;
+            $params['phone'] = $search;
         }
 
         $sql .= " ORDER BY e.id DESC";
 
         $stmt = $this->db->prepare($sql);
-
-        if (!empty($keyword)) {
-            $stmt->bindValue(':keyword', '%' . $keyword . '%');
-        }
-
-        $stmt->execute();
+        $stmt->execute($params);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
