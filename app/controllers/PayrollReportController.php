@@ -51,12 +51,40 @@ class PayrollReportController extends Controller
             $year
         );
 
+        // Xác định tháng có quỹ lương cao nhất và so sánh biến động theo tháng
+        $peakMonth = null;
+        $yearlyTotalSalary = 0.0;
+        $prevSalary = null;
+
+        foreach ($yearlyStatistics as $row) {
+            $currentTotal = (float)$row->total_salary;
+            $yearlyTotalSalary += $currentTotal;
+
+            if ($currentTotal > 0 && ($peakMonth === null || $currentTotal > (float)$peakMonth->total_salary)) {
+                $peakMonth = $row;
+            }
+
+            if ($prevSalary === null) {
+                $row->diff_amount = null;
+                $row->diff_percent = null;
+            } else {
+                $row->diff_amount = $currentTotal - $prevSalary;
+                $row->diff_percent = $prevSalary > 0
+                    ? round((($currentTotal - $prevSalary) / $prevSalary) * 100, 1)
+                    : null;
+            }
+
+            $prevSalary = $currentTotal;
+        }
+
         $this->view('payroll-reports/index', [
             'month' => $month,
             'year' => $year,
             'statistics' => $statistics,
             'departmentStatistics' => $departmentStatistics,
-            'yearlyStatistics' => $yearlyStatistics
+            'yearlyStatistics' => $yearlyStatistics,
+            'peakMonth' => $peakMonth,
+            'yearlyTotalSalary' => $yearlyTotalSalary
         ]);
     }
 }

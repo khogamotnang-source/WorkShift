@@ -142,6 +142,71 @@ foreach ($departmentStatistics as $item) {
         <canvas id="yearlyPayrollChart"></canvas>
     </div>
 
+    <div style="margin-top:16px; padding:12px 16px; background:#f8fafc; border-radius:6px; border:1px solid #e2e8f0; display:flex; gap:24px; flex-wrap:wrap;">
+        <div>
+            <span>Tổng quỹ lương năm <?= (int)$year ?>:</span>
+            <strong><?= $formatMoney($yearlyTotalSalary ?? 0) ?></strong>
+        </div>
+
+        <?php if (!empty($peakMonth)): ?>
+            <div>
+                <span>Tháng chi phí cao nhất:</span>
+                <strong>
+                    Tháng <?= (int)$peakMonth->payroll_month ?>/<?= (int)$year ?>
+                    (<?= $formatMoney($peakMonth->total_salary) ?> - <?= (int)$peakMonth->total_employees ?> nhân viên)
+                </strong>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <?php if (!empty($yearlyStatistics)): ?>
+        <div class="table-responsive" style="margin-top:16px;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tháng</th>
+                        <th>Số nhân viên</th>
+                        <th>Tổng quỹ lương</th>
+                        <th>Đã thanh toán</th>
+                        <th>Chưa thanh toán</th>
+                        <th>So với tháng trước</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($yearlyStatistics as $row): ?>
+                        <?php
+                        $isPeak = !empty($peakMonth)
+                            && (int)$row->payroll_month === (int)$peakMonth->payroll_month;
+                        ?>
+                        <tr>
+                            <td>
+                                <strong>Tháng <?= (int)$row->payroll_month ?></strong>
+                                <?php if ($isPeak): ?>
+                                    <span class="status-badge status-active" style="margin-left:6px;">Cao nhất</span>
+                                <?php endif; ?>
+                            </td>
+                            <td><?= (int)$row->total_employees ?></td>
+                            <td><strong><?= $formatMoney($row->total_salary) ?></strong></td>
+                            <td><?= $formatMoney($row->paid_salary) ?></td>
+                            <td><?= $formatMoney($row->unpaid_salary) ?></td>
+                            <td>
+                                <?php if ($row->diff_amount === null): ?>
+                                    —
+                                <?php else: ?>
+                                    <?php
+                                    $sign = $row->diff_amount > 0 ? '+' : '';
+                                    $pct = $row->diff_percent !== null ? " ({$sign}{$row->diff_percent}%)" : '';
+                                    ?>
+                                    <?= $sign . $formatMoney($row->diff_amount) . $pct ?>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+
 </div>
 
 <!-- QUỸ LƯƠNG THEO PHÒNG BAN -->
