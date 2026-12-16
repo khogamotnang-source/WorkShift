@@ -10,8 +10,8 @@ class Employee
         $this->db = Database::connect();
     }
 
-    // Lấy danh sách nhân viên
-    public function getAll($keyword = '')
+    // Lấy danh sách nhân viên (mặc định ẩn nhân viên đã nghỉ việc)
+    public function getAll($keyword = '', $includeResigned = false)
     {
         $sql = "
             SELECT
@@ -23,18 +23,24 @@ class Employee
                 ON e.department_id = d.id
             LEFT JOIN positions p
                 ON e.position_id = p.id
+            WHERE 1 = 1
         ";
+
+        if (!$includeResigned) {
+            $sql .= " AND e.employment_status <> 'resigned'";
+        }
 
         $params = [];
 
         // Mỗi placeholder dùng tên riêng vì PDO tắt emulate prepares
         if ($keyword !== '') {
             $sql .= "
-                WHERE
+                AND (
                     e.employee_code LIKE :code
                     OR e.full_name LIKE :name
                     OR e.email LIKE :email
                     OR e.phone LIKE :phone
+                )
             ";
 
             $search = '%' . $keyword . '%';
