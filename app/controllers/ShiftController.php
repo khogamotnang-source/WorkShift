@@ -1,0 +1,299 @@
+<?php
+
+class ShiftController extends Controller
+{
+    private $shiftModel;
+    private $employeeModel;
+    private $departmentModel;
+
+    public function __construct()
+    {
+        $this->shiftModel = $this->model('Shift');
+        $this->employeeModel = $this->model('Employee');
+        $this->departmentModel = $this->model('Department');
+    }
+
+    private function checkPermission()
+    {
+        $role = $_SESSION['user_role'] ?? '';
+
+        if (!in_array($role, ['admin', 'hr'], true)) {
+            http_response_code(403);
+            die('Bạn không có quyền thực hiện chức năng này.');
+        }
+    }
+
+    private function validateShiftInput($post, $excludeId = null)
+    {
+        $shiftCode = strtoupper(trim($post['shift_code'] ?? ''));
+        $shiftName = trim($post['shift_name'] ?? '');
+        $startTime = trim($post['start_time'] ?? '');
+        $endTime = trim($post['end_time'] ?? '');
+        $graceMinutes = (int)($post['grace_minutes'] ?? 15);
+        $status = $post['status'] ?? 'active';
+        $description = trim($post['description'] ?? '');
+
+        $data = [
+            'shift_code' => $shiftCode,
+            'shift_name' => $shiftName,
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+            'grace_minutes' => $graceMinutes,
+            'status' => $status,
+            'description' => $description
+        ];
+
+        $error = '';
+
+        if ($shiftCode === '' || $shiftName === '' || $startTime === '' || $endTime === '') {
+            $error = 'Vui lòng nhập đầy đủ mã ca, tên ca, giờ bắt đầu và giờ kết thúc.';
+        } elseif ($this->shiftModel->codeExists($shiftCode, $excludeId)) {
+            $error = 'Mã ca "' . $shiftCode . '" đã tồn tại.';
+        } elseif (!preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $startTime) || !preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $endTime)) {
+            $error = 'Định dạng giờ không hợp lệ.';
+        } elseif (strtotime($endTime) <= strtotime($startTime)) {
+            $error = 'Giờ kết thúc ca phải lớn hơn giờ bắt đầu.';
+        } elseif ($graceMinutes < 0 || $graceMinutes > 120) {
+            $error = 'Số phút đi muộn cho phép phải từ 0 đến 120 phút.';
+        } elseif (!in_array($status, ['active', 'inactive'], true)) {
+            $error = 'Trạng thái ca không hợp lệ.';
+        }
+
+        return [$data, $error];
+    }
+
+    // Trang quản lý ca và phân ca
+    public function index()
+    {
+        $this->checkPermission();
+
+        $date = trim($_GET['date'] ?? date('Y-m-d'));
+        $departmentId = $_GET['department_id'] ?? '';
+        $shiftId = $_GET['shift_id'] ?? '';
+        $keyword = trim($_GET['keyword'] ?? '');
+
+        if ($date !== '') {
+            $dt = DateTime::createFromFormat('Y-m-d', $date);
+            if (!$dt || $dt->format('Y-m-d') !== $date) {
+                $date = date('Y-m-d');
+            }
+        }
+
+        $shifts = $this->shiftModel->getAll();
+        $activeShifts = $this->shiftModel->getAll(true);
+        $assignments = $this->shiftModel->getAssignments($date, $departmentId, $shiftId, $keyword);
+        $employees = $this->employeeModel->getAll();
+        $departments = $this->departmentModel->getAll();
+
+        $this->view('shifts/index', [
+            'shifts' => $shifts,
+            'activeShifts' => $activeShifts,
+            'assignments' => $assignments,
+            'employees' => $employees,
+            'departments' => $departments,
+            'date' => $date,
+            'departmentId' => $departmentId,
+            'shiftId' => $shiftId,
+            'keyword' => $keyword
+        ]);
+    }
+
+    public function create()
+    {
+        $this->checkPermission();
+
+        $this->view('shifts/create', [
+            'old' => ['grace_minutes' => 15, 'status' => 'active'],
+            'error' => ''
+        ]);
+    }
+
+    public function store()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=shifts');
+            return;
+        }
+
+        [$data, $error] = $this->validateShiftInput($_POST, null);
+
+        if ($error !== '') {
+            $this->view('shifts/create', [
+                'old' => $data,
+                'error' => $error
+            ]);
+            return;
+        }
+
+        $this->shiftModel->create($data);
+        $_SESSION['success'] = 'Đã thêm ca làm việc mới.';
+        $this->redirect('/?page=shifts');
+    }
+
+    public function edit()
+    {
+        $this->checkPermission();
+
+        $id = (int)($_GET['id'] ?? 0);
+        $shift = $id > 0 ? $this->shiftModel->getById($id) : null;
+
+        if (!$shift) {
+            die('Không tìm thấy ca làm việc.');
+        }
+
+        $this->view('shifts/edit', [
+            'shift' => $shift,
+            'error' => ''
+        ]);
+    }
+
+    public function update()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=shifts');
+            return;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+        $existing = $id > 0 ? $this->shiftModel->getById($id) : null;
+
+        if (!$existing) {
+            die('Không tìm thấy ca làm việc.');
+        }
+
+        [$data, $error] = $this->validateShiftInput($_POST, $id);
+
+        if ($error !== '') {
+            $data['id'] = $id;
+            $this->view('shifts/edit', [
+                'shift' => $data,
+                'error' => $error
+            ]);
+            return;
+        }
+
+        $this->shiftModel->update($id, $data);
+        $_SESSION['success'] = 'Đã cập nhật ca làm việc.';
+        $this->redirect('/?page=shifts');
+    }
+
+    public function delete()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=shifts');
+            return;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+        if ($id > 0) {
+            $this->shiftModel->delete($id);
+            $_SESSION['success'] = 'Đã xóa ca làm việc.';
+        }
+
+        $this->redirect('/?page=shifts');
+    }
+
+    // Phân ca cho nhân viên
+    public function assign()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=shifts');
+            return;
+        }
+
+        $employeeId = (int)($_POST['employee_id'] ?? 0);
+        $shiftId = (int)($_POST['shift_id'] ?? 0);
+        $startDate = trim($_POST['start_date'] ?? '');
+        $endDate = trim($_POST['end_date'] ?? '');
+        $note = trim($_POST['note'] ?? '');
+
+        $startObj = DateTime::createFromFormat('Y-m-d', $startDate);
+        $endObj = DateTime::createFromFormat('Y-m-d', $endDate);
+
+        if (
+            $employeeId <= 0 ||
+            $shiftId <= 0 ||
+            !$startObj || $startObj->format('Y-m-d') !== $startDate ||
+            !$endObj || $endObj->format('Y-m-d') !== $endDate ||
+            $endDate < $startDate
+        ) {
+            $_SESSION['error'] = 'Thông tin phân ca không hợp lệ (kiểm tra nhân viên, ca và khoảng ngày).';
+            $this->redirect('/?page=shifts');
+            return;
+        }
+
+        $employee = $this->employeeModel->getById($employeeId);
+        if (!$employee || ($employee['employment_status'] ?? '') === 'resigned') {
+            $_SESSION['error'] = 'Nhân viên không tồn tại hoặc đã nghỉ việc.';
+            $this->redirect('/?page=shifts');
+            return;
+        }
+
+        $shift = $this->shiftModel->getById($shiftId);
+        if (!$shift || $shift['status'] !== 'active') {
+            $_SESSION['error'] = 'Ca làm việc không tồn tại hoặc đang ngừng áp dụng.';
+            $this->redirect('/?page=shifts');
+            return;
+        }
+
+        $days = $this->shiftModel->assignRange(
+            $employeeId,
+            $shiftId,
+            $startDate,
+            $endDate,
+            $note,
+            $_SESSION['user_id'] ?? null
+        );
+
+        $_SESSION['success'] = "Đã phân ca {$shift['shift_name']} cho {$employee['full_name']} ({$days} ngày).";
+        $this->redirect('/?page=shifts&date=' . urlencode($startDate));
+    }
+
+    public function deleteAssignment()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=shifts');
+            return;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+        if ($id > 0) {
+            $this->shiftModel->deleteAssignment($id);
+            $_SESSION['success'] = 'Đã xóa phân ca.';
+        }
+
+        $this->redirect('/?page=shifts');
+    }
+
+    // Lịch ca làm việc của chính nhân viên đang đăng nhập
+    public function myShifts()
+    {
+        $role = $_SESSION['user_role'] ?? '';
+
+        if (!in_array($role, ['admin', 'hr', 'employee'], true)) {
+            http_response_code(403);
+            die('Bạn không có quyền truy cập chức năng này.');
+        }
+
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
+        if ($employeeId <= 0) {
+            die('Tài khoản chưa được liên kết với hồ sơ nhân viên.');
+        }
+
+        $assignments = $this->shiftModel->getByEmployee($employeeId);
+
+        $this->view('shifts/my-shifts', [
+            'assignments' => $assignments
+        ]);
+    }
+}

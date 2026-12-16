@@ -88,9 +88,21 @@ $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
                 <span>Quản lý chấm công</span>
             </a>
 
+            <a href="<?= BASE_URL ?>/?page=shifts"
+               class="<?= ($currentPage === 'shifts' && ($_GET['action'] ?? 'index') !== 'myShifts') ? 'active' : '' ?>">
+                <i class="fa-solid fa-business-time"></i>
+                <span>Quản lý ca làm việc</span>
+            </a>
+
         <?php endif; ?>
 
         <?php if (in_array($userRole, ['admin', 'hr', 'employee'], true)): ?>
+
+            <a href="<?= BASE_URL ?>/?page=shifts&action=myShifts"
+               class="<?= ($currentPage === 'shifts' && ($_GET['action'] ?? 'index') === 'myShifts') ? 'active' : '' ?>">
+                <i class="fa-solid fa-calendar-day"></i>
+                <span>Ca làm việc của tôi</span>
+            </a>
 
             <a href="<?= BASE_URL ?>/?page=leaves&action=create"
                class="<?= ($currentPage === 'leaves' && ($_GET['action'] ?? 'index') === 'create') ? 'active' : '' ?>">

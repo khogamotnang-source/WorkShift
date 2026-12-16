@@ -130,6 +130,18 @@ $permissions = [
 'payroll-reports' => [
     'index' => ['admin', 'hr']
 ],
+
+'shifts' => [
+    'index' => ['admin', 'hr'],
+    'create' => ['admin', 'hr'],
+    'store' => ['admin', 'hr'],
+    'edit' => ['admin', 'hr'],
+    'update' => ['admin', 'hr'],
+    'delete' => ['admin', 'hr'],
+    'assign' => ['admin', 'hr'],
+    'deleteAssignment' => ['admin', 'hr'],
+    'myShifts' => ['admin', 'hr', 'employee']
+],
 ];
 
 // Kiểm tra trang
@@ -214,6 +226,11 @@ switch ($page) {
     case 'payroll-reports':
     require_once APP_PATH . '/controllers/PayrollReportController.php';
     $controller = new PayrollReportController();
+    break;
+
+    case 'shifts':
+    require_once APP_PATH . '/controllers/ShiftController.php';
+    $controller = new ShiftController();
     break;
     default:
         http_response_code(404);
