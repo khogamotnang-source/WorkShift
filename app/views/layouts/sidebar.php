@@ -24,17 +24,21 @@ $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
             Dashboard
         </a>
 
-        <a href="<?= BASE_URL ?>/?page=employees"
-           class="<?= $currentPage === 'employees' ? 'active' : '' ?>">
-            <span class="menu-icon">♙</span>
-            Quản lý nhân viên
-        </a>
+        <?php if (in_array($userRole, ['admin', 'hr', 'manager'], true)): ?>
+            <a href="<?= BASE_URL ?>/?page=employees"
+               class="<?= $currentPage === 'employees' ? 'active' : '' ?>">
+                <span class="menu-icon">♙</span>
+                Quản lý nhân viên
+            </a>
+        <?php endif; ?>
 
-        <a href="<?= BASE_URL ?>/?page=personnel"
-           class="<?= $currentPage === 'personnel' ? 'active' : '' ?>">
-            <span class="menu-icon">▤</span>
-            Quản lý nhân sự
-        </a>
+        <?php if ($isAdminOrHr): ?>
+            <a href="<?= BASE_URL ?>/?page=personnel"
+               class="<?= $currentPage === 'personnel' ? 'active' : '' ?>">
+                <span class="menu-icon">▤</span>
+                Quản lý nhân sự
+            </a>
+        <?php endif; ?>
 
         <a href="<?= BASE_URL ?>/?page=departments"
            class="<?= $currentPage === 'departments' ? 'active' : '' ?>">

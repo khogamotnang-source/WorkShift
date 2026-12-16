@@ -38,6 +38,26 @@ class Controller
 
         $content = ob_get_clean();
 
+        // Tự động chèn csrf_token vào tất cả form POST
+        if (function_exists('csrf_field')) {
+            $content = preg_replace_callback(
+                '/(<form\b[^>]*\bmethod=["\']?post["\']?[^>]*>)/i',
+                function ($matches) {
+                    return $matches[1] . "\n" . csrf_field();
+                },
+                $content
+            );
+        }
+
+        // Tự động gắn CSRF token vào mọi form POST
+        if (function_exists('csrf_field')) {
+            $content = preg_replace(
+                '/(<form\b[^>]*\bmethod\s*=\s*["\']?post["\']?[^>]*>)/i',
+                '$1' . "\n" . csrf_field(),
+                $content
+            );
+        }
+
         require APP_PATH . '/views/layouts/header.php';
 
         echo $content;
