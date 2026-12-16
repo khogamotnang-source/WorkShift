@@ -4,6 +4,7 @@ $currentPage = $_GET['page'] ?? 'dashboard';
 $userRole = $_SESSION['user_role'] ?? '';
 
 $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
+$isManager = ($userRole === 'manager');
 ?>
 
 <aside class="sidebar">
@@ -46,18 +47,34 @@ $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
             Quản lý phòng ban
         </a>
 
+        <?php if ($isAdminOrHr || $isManager): ?>
+
+            <a href="<?= BASE_URL ?>/?page=leaves"
+               class="<?= ($currentPage === 'leaves' && !in_array($_GET['action'] ?? 'index', ['create', 'myLeaves'], true)) ? 'active' : '' ?>">
+                <i class="fa-solid fa-calendar-check"></i>
+                <span>Quản lý nghỉ phép</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=attendances"
+               class="<?= $currentPage === 'attendances' ? 'active' : '' ?>">
+                <i class="fa-solid fa-clock"></i>
+                <span>Quản lý chấm công</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=shifts"
+               class="<?= ($currentPage === 'shifts' && ($_GET['action'] ?? 'index') !== 'myShifts') ? 'active' : '' ?>">
+                <i class="fa-solid fa-business-time"></i>
+                <span>Quản lý ca làm việc</span>
+            </a>
+
+        <?php endif; ?>
+
         <?php if ($isAdminOrHr): ?>
 
             <a href="<?= BASE_URL ?>/?page=contracts"
                class="<?= $currentPage === 'contracts' ? 'active' : '' ?>">
                 <i class="fa-solid fa-file-contract"></i>
                 <span>Quản lý hợp đồng</span>
-            </a>
-
-            <a href="<?= BASE_URL ?>/?page=leaves"
-               class="<?= ($currentPage === 'leaves' && ($_GET['action'] ?? 'index') !== 'create') ? 'active' : '' ?>">
-                <i class="fa-solid fa-calendar-check"></i>
-                <span>Quản lý nghỉ phép</span>
             </a>
 
             <a href="<?= BASE_URL ?>/?page=users"
@@ -80,23 +97,7 @@ $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
 
         <?php endif; ?>
 
-        <?php if ($isAdminOrHr): ?>
-
-            <a href="<?= BASE_URL ?>/?page=attendances"
-               class="<?= $currentPage === 'attendances' ? 'active' : '' ?>">
-                <i class="fa-solid fa-clock"></i>
-                <span>Quản lý chấm công</span>
-            </a>
-
-            <a href="<?= BASE_URL ?>/?page=shifts"
-               class="<?= ($currentPage === 'shifts' && ($_GET['action'] ?? 'index') !== 'myShifts') ? 'active' : '' ?>">
-                <i class="fa-solid fa-business-time"></i>
-                <span>Quản lý ca làm việc</span>
-            </a>
-
-        <?php endif; ?>
-
-        <?php if (in_array($userRole, ['admin', 'hr', 'employee'], true)): ?>
+        <?php if (in_array($userRole, ['admin', 'hr', 'manager', 'employee'], true)): ?>
 
             <a href="<?= BASE_URL ?>/?page=shifts&action=myShifts"
                class="<?= ($currentPage === 'shifts' && ($_GET['action'] ?? 'index') === 'myShifts') ? 'active' : '' ?>">

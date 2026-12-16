@@ -30,12 +30,17 @@ class AttendanceController extends Controller
 
 public function index()
 {
-    $this->checkPermission();
+    $role = $_SESSION['user_role'] ?? '';
+    if (!in_array($role, ['admin', 'hr', 'manager'], true)) {
+        http_response_code(403);
+        die('Bạn không có quyền truy cập chức năng này.');
+    }
 
     // Bộ lọc chấm công theo ngày
     $keyword = trim($_GET['keyword'] ?? '');
     $date = $_GET['date'] ?? date('Y-m-d');
-    $departmentId = $_GET['department_id'] ?? '';
+    $managedDeptId = $this->getManagedDepartmentId();
+    $departmentId = $managedDeptId !== null ? (string)$managedDeptId : ($_GET['department_id'] ?? '');
     $status = $_GET['status'] ?? '';
 
     // Bộ lọc thống kê theo tháng
@@ -80,15 +85,16 @@ public function index()
     );
 
     // Thống kê chấm công trong ngày
-    $statistics = $this->attendanceModel->getStatistics($date);
+    $statistics = $this->attendanceModel->getStatistics($date, $managedDeptId);
 
     // Thống kê công theo tháng của từng nhân viên
     $monthlySummary = $this->attendanceModel->getMonthlySummary(
         $month,
-        $year
+        $year,
+        $managedDeptId
     );
 
-    $employees = $this->employeeModel->getAll();
+    $employees = $this->employeeModel->getAll('', false, $managedDeptId);
     $departments = $this->departmentModel->getAll();
 
     $this->view('attendances/index', [

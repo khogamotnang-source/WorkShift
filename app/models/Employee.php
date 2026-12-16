@@ -10,8 +10,8 @@ class Employee
         $this->db = Database::connect();
     }
 
-    // Lấy danh sách nhân viên (mặc định ẩn nhân viên đã nghỉ việc)
-    public function getAll($keyword = '', $includeResigned = false)
+    // Lấy danh sách nhân viên (mặc định ẩn nhân viên đã nghỉ việc; có thể lọc theo phòng ban)
+    public function getAll($keyword = '', $includeResigned = false, $departmentId = null)
     {
         $sql = "
             SELECT
@@ -31,6 +31,11 @@ class Employee
         }
 
         $params = [];
+
+        if ($departmentId !== null) {
+            $sql .= " AND e.department_id = :department_id";
+            $params['department_id'] = (int)$departmentId;
+        }
 
         // Mỗi placeholder dùng tên riêng vì PDO tắt emulate prepares
         if ($keyword !== '') {

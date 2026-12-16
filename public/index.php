@@ -72,12 +72,12 @@ $permissions = [
     ],
 
     'leaves' => [
-    'index' => ['admin', 'hr'],
-    'updateStatus' => ['admin', 'hr'],
-    'create' => ['admin', 'hr', 'employee'],
-    'store' => ['admin', 'hr', 'employee'],
-    'myLeaves' => ['admin', 'hr', 'employee'],
-    'cancel' => ['admin', 'hr', 'employee'],
+    'index' => ['admin', 'hr', 'manager'],
+    'updateStatus' => ['admin', 'hr', 'manager'],
+    'create' => ['admin', 'hr', 'manager', 'employee'],
+    'store' => ['admin', 'hr', 'manager', 'employee'],
+    'myLeaves' => ['admin', 'hr', 'manager', 'employee'],
+    'cancel' => ['admin', 'hr', 'manager', 'employee'],
 ],
     'dashboard' => [
         'index' => ['admin', 'hr', 'manager', 'employee']
@@ -109,7 +109,7 @@ $permissions = [
 ],
 
 'attendances' => [
-    'index' => ['admin', 'hr'],
+    'index' => ['admin', 'hr', 'manager'],
     'create' => ['admin', 'hr'],
     'store' => ['admin', 'hr'],
     'edit' => ['admin', 'hr'],
@@ -132,15 +132,15 @@ $permissions = [
 ],
 
 'shifts' => [
-    'index' => ['admin', 'hr'],
+    'index' => ['admin', 'hr', 'manager'],
     'create' => ['admin', 'hr'],
     'store' => ['admin', 'hr'],
     'edit' => ['admin', 'hr'],
     'update' => ['admin', 'hr'],
     'delete' => ['admin', 'hr'],
-    'assign' => ['admin', 'hr'],
-    'deleteAssignment' => ['admin', 'hr'],
-    'myShifts' => ['admin', 'hr', 'employee']
+    'assign' => ['admin', 'hr', 'manager'],
+    'deleteAssignment' => ['admin', 'hr', 'manager'],
+    'myShifts' => ['admin', 'hr', 'manager', 'employee']
 ],
 ];
 

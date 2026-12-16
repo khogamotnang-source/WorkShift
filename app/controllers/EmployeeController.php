@@ -198,6 +198,12 @@ class EmployeeController extends Controller
             die('Không tìm thấy hồ sơ nhân viên.');
         }
 
+        $managedDeptId = $this->getManagedDepartmentId();
+        if ($managedDeptId !== null && (int)($employee['department_id'] ?? 0) !== $managedDeptId) {
+            http_response_code(403);
+            die('Bạn chỉ được xem hồ sơ nhân viên thuộc phòng ban của mình.');
+        }
+
         $this->view('employees/show', [
             'employee' => $employee
         ]);
@@ -259,8 +265,9 @@ class EmployeeController extends Controller
     public function index()
     {
         $keyword = trim($_GET['keyword'] ?? '');
+        $managedDeptId = $this->getManagedDepartmentId();
 
-        $employees = $this->employeeModel->getAll($keyword);
+        $employees = $this->employeeModel->getAll($keyword, false, $managedDeptId);
 
         $this->view('employees/index', [
             'employees' => $employees,

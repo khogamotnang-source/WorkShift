@@ -62,13 +62,18 @@ class ShiftController extends Controller
         return [$data, $error];
     }
 
-    // Trang quản lý ca và phân ca
+    // Trang quản lý ca và phân ca (Admin/HR xem toàn bộ; Manager xem và phân ca trong phòng ban mình)
     public function index()
     {
-        $this->checkPermission();
+        $role = $_SESSION['user_role'] ?? '';
+        if (!in_array($role, ['admin', 'hr', 'manager'], true)) {
+            http_response_code(403);
+            die('Bạn không có quyền thực hiện chức năng này.');
+        }
 
         $date = trim($_GET['date'] ?? date('Y-m-d'));
-        $departmentId = $_GET['department_id'] ?? '';
+        $managedDeptId = $this->getManagedDepartmentId();
+        $departmentId = $managedDeptId !== null ? (string)$managedDeptId : ($_GET['department_id'] ?? '');
         $shiftId = $_GET['shift_id'] ?? '';
         $keyword = trim($_GET['keyword'] ?? '');
 
@@ -82,7 +87,7 @@ class ShiftController extends Controller
         $shifts = $this->shiftModel->getAll();
         $activeShifts = $this->shiftModel->getAll(true);
         $assignments = $this->shiftModel->getAssignments($date, $departmentId, $shiftId, $keyword);
-        $employees = $this->employeeModel->getAll();
+        $employees = $this->employeeModel->getAll('', false, $managedDeptId);
         $departments = $this->departmentModel->getAll();
 
         $this->view('shifts/index', [
@@ -202,7 +207,11 @@ class ShiftController extends Controller
     // Phân ca cho nhân viên
     public function assign()
     {
-        $this->checkPermission();
+        $role = $_SESSION['user_role'] ?? '';
+        if (!in_array($role, ['admin', 'hr', 'manager'], true)) {
+            http_response_code(403);
+            die('Bạn không có quyền thực hiện chức năng này.');
+        }
 
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->redirect('/?page=shifts');
@@ -237,6 +246,13 @@ class ShiftController extends Controller
             return;
         }
 
+        $managedDeptId = $this->getManagedDepartmentId();
+        if ($managedDeptId !== null && (int)($employee['department_id'] ?? 0) !== $managedDeptId) {
+            $_SESSION['error'] = 'Bạn chỉ được phân ca cho nhân viên thuộc phòng ban của mình.';
+            $this->redirect('/?page=shifts');
+            return;
+        }
+
         $shift = $this->shiftModel->getById($shiftId);
         if (!$shift || $shift['status'] !== 'active') {
             $_SESSION['error'] = 'Ca làm việc không tồn tại hoặc đang ngừng áp dụng.';
@@ -259,7 +275,11 @@ class ShiftController extends Controller
 
     public function deleteAssignment()
     {
-        $this->checkPermission();
+        $role = $_SESSION['user_role'] ?? '';
+        if (!in_array($role, ['admin', 'hr', 'manager'], true)) {
+            http_response_code(403);
+            die('Bạn không có quyền thực hiện chức năng này.');
+        }
 
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->redirect('/?page=shifts');
@@ -268,6 +288,24 @@ class ShiftController extends Controller
 
         $id = (int)($_POST['id'] ?? 0);
         if ($id > 0) {
+            $managedDeptId = $this->getManagedDepartmentId();
+            if ($managedDeptId !== null) {
+                $db = Database::connect();
+                $chk = $db->prepare("
+                    SELECT e.department_id
+                    FROM shift_assignments sa
+                    INNER JOIN employees e ON sa.employee_id = e.id
+                    WHERE sa.id = :id
+                    LIMIT 1
+                ");
+                $chk->execute(['id' => $id]);
+                if ((int)$chk->fetchColumn() !== $managedDeptId) {
+                    $_SESSION['error'] = 'Bạn chỉ được xóa phân ca của nhân viên thuộc phòng ban mình.';
+                    $this->redirect('/?page=shifts');
+                    return;
+                }
+            }
+
             $this->shiftModel->deleteAssignment($id);
             $_SESSION['success'] = 'Đã xóa phân ca.';
         }
@@ -280,7 +318,7 @@ class ShiftController extends Controller
     {
         $role = $_SESSION['user_role'] ?? '';
 
-        if (!in_array($role, ['admin', 'hr', 'employee'], true)) {
+        if (!in_array($role, ['admin', 'hr', 'manager', 'employee'], true)) {
             http_response_code(403);
             die('Bạn không có quyền truy cập chức năng này.');
         }

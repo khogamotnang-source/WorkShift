@@ -46,8 +46,8 @@ class LeaveRequest
         return (int)$stmt->fetchColumn();
     }
 
-    // Lấy danh sách đơn nghỉ phép
-    public function getAll($keyword = '', $status = '')
+    // Lấy danh sách đơn nghỉ phép (có thể lọc theo phòng ban cho manager)
+    public function getAll($keyword = '', $status = '', $departmentId = null)
     {
         $sql = "
             SELECT
@@ -55,6 +55,7 @@ class LeaveRequest
                 (DATEDIFF(lr.end_date, lr.start_date) + 1) AS leave_days,
                 e.employee_code,
                 e.full_name,
+                e.department_id,
                 d.department_name,
                 u.full_name AS approver_name
             FROM leave_requests lr
@@ -65,6 +66,11 @@ class LeaveRequest
         ";
 
         $params = [];
+
+        if ($departmentId !== null) {
+            $sql .= " AND e.department_id = :department_id";
+            $params['department_id'] = (int)$departmentId;
+        }
 
         if ($keyword !== '') {
             $sql .= "
