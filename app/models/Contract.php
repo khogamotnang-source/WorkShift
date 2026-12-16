@@ -77,6 +77,39 @@ public function getAll($keyword = '')
     }
 
 
+    // Kiểm tra nhân viên có hợp đồng đang hiệu lực bị trùng khoảng thời gian không
+    public function hasOverlappingActiveContract($employeeId, $startDate, $endDate = null, $excludeId = null)
+    {
+        $endCheck = ($endDate !== null && $endDate !== '') ? $endDate : '9999-12-31';
+
+        $sql = "
+            SELECT id
+            FROM contracts
+            WHERE employee_id = :employee_id
+              AND status = 'active'
+              AND start_date <= :new_end
+              AND (end_date IS NULL OR end_date >= :new_start)
+        ";
+
+        $params = [
+            'employee_id' => $employeeId,
+            'new_end' => $endCheck,
+            'new_start' => $startDate
+        ];
+
+        if ($excludeId !== null) {
+            $sql .= " AND id <> :exclude_id";
+            $params['exclude_id'] = (int)$excludeId;
+        }
+
+        $sql .= " LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
+    }
+
     // Lấy danh sách nhân viên đang làm việc và chưa có hợp đồng
     public function getEmployeesWithoutContract()
     {
