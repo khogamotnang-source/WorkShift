@@ -77,7 +77,8 @@ $permissions = [
         'index' => ['admin', 'hr'],
         'create' => ['admin', 'hr'],
         'updateRole' => ['admin', 'hr'],
-        'toggleStatus' => ['admin', 'hr']
+        'toggleStatus' => ['admin', 'hr'],
+        'resetPassword' => ['admin', 'hr']
     ],
 'personnel' => [
     'index' => ['admin', 'hr']

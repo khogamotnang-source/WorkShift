@@ -75,7 +75,9 @@
                 <select name="role" required>
                     <option value="employee">Employee - Nhân viên</option>
                     <option value="manager">Manager - Quản lý</option>
-                    <option value="hr">HR - Nhân sự</option>
+                    <?php if (in_array('hr', $assignableRoles ?? [], true)): ?>
+                        <option value="hr">HR - Nhân sự</option>
+                    <?php endif; ?>
                 </select>
             </div>
 

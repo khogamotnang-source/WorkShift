@@ -105,6 +105,7 @@ class User
                 FROM employees e
                 LEFT JOIN users u ON e.id = u.employee_id
                 WHERE u.id IS NULL
+                  AND e.employment_status <> 'resigned'
                 ORDER BY e.id DESC";
 
         $stmt = $this->db->query($sql);
@@ -191,6 +192,24 @@ class User
 
         return $stmt->execute([
             ':status' => $status,
+            ':id' => $id
+        ]);
+    }
+
+    // ==============================
+    // ĐẶT LẠI MẬT KHẨU
+    // ==============================
+
+    public function updatePassword($id, $newPassword)
+    {
+        $sql = "UPDATE users
+                SET password = :password
+                WHERE id = :id";
+
+        $stmt = $this->db->prepare($sql);
+
+        return $stmt->execute([
+            ':password' => password_hash($newPassword, PASSWORD_DEFAULT),
             ':id' => $id
         ]);
     }
