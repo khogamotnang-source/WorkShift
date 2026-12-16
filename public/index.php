@@ -1,7 +1,7 @@
 
 <?php
 
-require_once '../config/config.php';
+require_once dirname(__DIR__) . '/config/config.php';
 require_once APP_PATH . '/core/Database.php';
 require_once APP_PATH . '/core/Controller.php';
 

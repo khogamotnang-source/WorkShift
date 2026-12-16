@@ -12,13 +12,16 @@ define('ROOT_PATH', dirname(__DIR__));
 define('APP_PATH', ROOT_PATH . '/app');
 
 // Đường dẫn website
-define('BASE_URL', 'http://localhost:8000');
+define(
+    'BASE_URL',
+    'http://localhost/Project/WorkShift/public'
+);
 // ===================================
 // DATABASE CONFIGURATION
 // ===================================
 
 define('DB_HOST', 'localhost');
-define('DB_NAME', 'workship');
+define('DB_NAME', 'workshift');
 define('DB_USER', 'root');
 define('DB_PASS', '');
 
