@@ -153,6 +153,10 @@ public function index()
             die('Không tìm thấy nhân viên.');
         }
 
+        if (($employee['employment_status'] ?? '') === 'resigned') {
+            die('Nhân viên đã nghỉ việc, không thể chấm công.');
+        }
+
         try {
             $this->attendanceModel->create([
                 'employee_id' => $employeeId,

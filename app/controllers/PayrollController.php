@@ -163,6 +163,10 @@ public function bulkCreate()
             die('Không tìm thấy nhân viên.');
         }
 
+        if (($employee['employment_status'] ?? '') === 'resigned') {
+            die('Nhân viên đã nghỉ việc, không thể tạo bảng lương.');
+        }
+
         $contract = $this->payrollModel->getActiveContract($employeeId);
 
         if (!$contract || $contract->salary <= 0) {
