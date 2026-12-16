@@ -107,6 +107,11 @@ class DashboardController extends Controller
             ORDER BY total_employees DESC
         ")->fetchAll(PDO::FETCH_ASSOC);
 
+        // 9. Tự động cập nhật và thống kê hợp đồng lao động
+        $contractModel = $this->model('Contract');
+        $contractModel->updateExpiredContracts();
+        $contractStats = $contractModel->getStatistics();
+
         $this->view('dashboard/index', [
             'totalEmployees' => $totalEmployees,
             'totalDepartments' => $totalDepartments,
@@ -115,7 +120,8 @@ class DashboardController extends Controller
             'attendanceStats' => $attendanceStats,
             'pendingLeaves' => $pendingLeaves,
             'payrollStats' => $payrollStats,
-            'departmentStats' => $departmentStats
+            'departmentStats' => $departmentStats,
+            'contractStats' => $contractStats
         ]);
     }
 }

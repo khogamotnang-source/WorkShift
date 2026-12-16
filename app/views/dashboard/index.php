@@ -191,6 +191,45 @@ foreach ($departmentStats as $department) {
         </a>
     </div>
 
+    <div class="content-card">
+        <div class="section-heading">
+            <div>
+                <h3>Hợp đồng lao động</h3>
+                <p>Tự động cập nhật trạng thái hết hạn</p>
+            </div>
+            <i class="fa-solid fa-file-contract"></i>
+        </div>
+
+        <div class="salary-row">
+            <span>Đang hiệu lực</span>
+            <strong class="text-success">
+                <?= number_format((int)($contractStats['active_count'] ?? 0)) ?>
+            </strong>
+        </div>
+
+        <div class="salary-row">
+            <span>Sắp hết hạn (30 ngày)</span>
+            <strong class="text-warning">
+                <?= number_format((int)($contractStats['expiring_count'] ?? 0)) ?>
+            </strong>
+        </div>
+
+        <div class="salary-row">
+            <span>Đã hết hạn</span>
+            <strong>
+                <?= number_format((int)($contractStats['expired_count'] ?? 0)) ?>
+            </strong>
+        </div>
+
+        <?php if (in_array($_SESSION['user_role'] ?? '', ['admin', 'hr'], true)): ?>
+            <a href="<?= BASE_URL ?>/?page=contracts"
+               class="dashboard-link">
+                Quản lý hợp đồng
+                <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        <?php endif; ?>
+    </div>
+
 </div>
 
 <!-- LỜI CHÀO -->
