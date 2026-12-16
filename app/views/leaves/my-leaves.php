@@ -26,12 +26,20 @@
         <?php unset($_SESSION['success']); ?>
     <?php endif; ?>
 
+    <div style="margin-bottom:16px; padding:10px 14px; background:#f8fafc; border-radius:6px; border:1px solid #e2e8f0;">
+        <strong>Quỹ phép năm <?= date('Y') ?>:</strong>
+        <?= (int)($annualQuota ?? 12) ?> ngày |
+        Đã dùng: <strong><?= (int)($usedDays ?? 0) ?></strong> ngày |
+        Còn lại: <strong><?= (int)($remainingDays ?? 12) ?></strong> ngày
+    </div>
+
     <div class="table-responsive">
         <table class="data-table">
             <thead>
                 <tr>
                     <th>Từ ngày</th>
                     <th>Đến ngày</th>
+                    <th>Số ngày</th>
                     <th>Lý do</th>
                     <th>Trạng thái</th>
                     <th>Người duyệt</th>
@@ -44,6 +52,7 @@
                         <tr>
                             <td><?= htmlspecialchars($request['start_date']) ?></td>
                             <td><?= htmlspecialchars($request['end_date']) ?></td>
+                            <td><strong><?= (int)($request['leave_days'] ?? 0) ?> ngày</strong></td>
                             <td><?= htmlspecialchars($request['reason'] ?? '') ?></td>
                             <td>
                                 <?php if ($request['status'] === 'pending'): ?>
@@ -71,7 +80,7 @@
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="6" style="text-align:center; padding:24px;">
+                        <td colspan="7" style="text-align:center; padding:24px;">
                             Bạn chưa gửi đơn nghỉ phép nào.
                         </td>
                     </tr>

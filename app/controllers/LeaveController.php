@@ -101,7 +101,16 @@ public function create()
         die('Tài khoản chưa được liên kết với hồ sơ nhân viên.');
     }
 
-    $this->view('leaves/create');
+    $employeeId = (int)$_SESSION['employee_id'];
+    $annualQuota = LeaveRequest::ANNUAL_LEAVE_QUOTA;
+    $usedDays = $this->leaveModel->getUsedLeaveDays($employeeId, (int)date('Y'));
+    $remainingDays = max(0, $annualQuota - $usedDays);
+
+    $this->view('leaves/create', [
+        'annualQuota' => $annualQuota,
+        'usedDays' => $usedDays,
+        'remainingDays' => $remainingDays
+    ]);
 }
 
 
@@ -150,6 +159,17 @@ public function store()
         return;
     }
 
+    $requestedDays = LeaveRequest::calculateLeaveDays($startDate, $endDate);
+    $year = (int)$startObj->format('Y');
+    $usedDays = $this->leaveModel->getUsedLeaveDays($employeeId, $year);
+    $remainingDays = max(0, LeaveRequest::ANNUAL_LEAVE_QUOTA - $usedDays);
+
+    if ($requestedDays > $remainingDays) {
+        $_SESSION['error'] = "Số ngày xin nghỉ ({$requestedDays} ngày) vượt quá số ngày phép còn lại năm {$year} ({$remainingDays} ngày).";
+        $this->redirect('/?page=leaves&action=create');
+        return;
+    }
+
     $result = $this->leaveModel->create([
         'employee_id' => $employeeId,
         'start_date' => $startDate,
@@ -183,9 +203,15 @@ public function store()
         }
 
         $leaveRequests = $this->leaveModel->getByEmployee($employeeId);
+        $annualQuota = LeaveRequest::ANNUAL_LEAVE_QUOTA;
+        $usedDays = $this->leaveModel->getUsedLeaveDays($employeeId, (int)date('Y'));
+        $remainingDays = max(0, $annualQuota - $usedDays);
 
         $this->view('leaves/my-leaves', [
-            'leaveRequests' => $leaveRequests
+            'leaveRequests' => $leaveRequests,
+            'annualQuota' => $annualQuota,
+            'usedDays' => $usedDays,
+            'remainingDays' => $remainingDays
         ]);
     }
 

@@ -63,6 +63,7 @@
                     <th>Phòng ban</th>
                     <th>Ngày bắt đầu</th>
                     <th>Ngày kết thúc</th>
+                    <th>Số ngày</th>
                     <th>Lý do nghỉ</th>
                     <th>Trạng thái</th>
                     <th>Người xử lý</th>
@@ -100,6 +101,8 @@
                             <td><?= htmlspecialchars($leave['start_date']) ?></td>
 
                             <td><?= htmlspecialchars($leave['end_date']) ?></td>
+
+                            <td><strong><?= (int)($leave['leave_days'] ?? 0) ?> ngày</strong></td>
 
                             <td><?= htmlspecialchars($leave['reason']) ?></td>
 
