@@ -238,6 +238,7 @@ $standardDays = 25;
                 <option value="">Tất cả trạng thái</option>
                 <option value="present" <?= $status === 'present' ? 'selected' : '' ?>>Có mặt</option>
                 <option value="late" <?= $status === 'late' ? 'selected' : '' ?>>Đi muộn</option>
+                <option value="half_day" <?= $status === 'half_day' ? 'selected' : '' ?>>Làm nửa ngày</option>
                 <option value="absent" <?= $status === 'absent' ? 'selected' : '' ?>>Vắng mặt</option>
                 <option value="leave" <?= $status === 'leave' ? 'selected' : '' ?>>Nghỉ phép</option>
             </select>
@@ -275,6 +276,7 @@ $standardDays = 25;
                         $labels = [
                             'present' => 'Có mặt',
                             'late' => 'Đi muộn',
+                            'half_day' => 'Làm nửa ngày',
                             'absent' => 'Vắng mặt',
                             'leave' => 'Nghỉ phép'
                         ];
@@ -282,6 +284,7 @@ $standardDays = 25;
                         $classes = [
                             'present' => 'success',
                             'late' => 'warning',
+                            'half_day' => 'warning',
                             'absent' => 'danger',
                             'leave' => 'warning'
                         ];
