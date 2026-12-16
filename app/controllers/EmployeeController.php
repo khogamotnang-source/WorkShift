@@ -93,6 +93,10 @@ class EmployeeController extends Controller
             die('Mã nhân viên không hợp lệ.');
         }
 
+        if (!empty($_SESSION['employee_id']) && (int)$_SESSION['employee_id'] === $id) {
+            die('Bạn không thể ngừng hoạt động hồ sơ nhân viên của chính mình.');
+        }
+
         try {
             $this->employeeModel->terminate($id);
 

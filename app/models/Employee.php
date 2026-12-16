@@ -138,9 +138,30 @@ class Employee
     }
 
 
+    // Khóa tài khoản và chấm dứt hợp đồng đang hiệu lực của nhân viên nghỉ việc
+    private function deactivateLinkedRecords($id)
+    {
+        $userStmt = $this->db->prepare("
+            UPDATE users
+            SET status = 'inactive'
+            WHERE employee_id = :id
+        ");
+        $userStmt->execute(['id' => $id]);
+
+        $contractStmt = $this->db->prepare("
+            UPDATE contracts
+            SET status = 'terminated'
+            WHERE employee_id = :id
+              AND status = 'active'
+        ");
+        $contractStmt->execute(['id' => $id]);
+    }
+
     // Cập nhật thông tin nhân viên
     public function update($id, $data)
     {
+        $isResigned = ($data['employment_status'] ?? '') === 'resigned';
+
         $sql = "
             UPDATE employees SET
                 employee_code = :employee_code,
@@ -159,13 +180,31 @@ class Employee
 
         $data['id'] = $id;
 
-        $stmt = $this->db->prepare($sql);
+        if (!$isResigned) {
+            $stmt = $this->db->prepare($sql);
+            return $stmt->execute($data);
+        }
 
-        return $stmt->execute($data);
+        try {
+            $this->db->beginTransaction();
+
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($data);
+
+            $this->deactivateLinkedRecords($id);
+
+            $this->db->commit();
+            return true;
+        } catch (Exception $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
 
-    // Ngừng hoạt động nhân viên và khóa tài khoản liên kết
+    // Ngừng hoạt động nhân viên, khóa tài khoản và chấm dứt hợp đồng liên kết
     public function terminate($id)
     {
         try {
@@ -192,14 +231,7 @@ class Employee
                 }
             }
 
-            // Khóa tài khoản người dùng liên kết (nếu có)
-            $stmt = $this->db->prepare("
-                UPDATE users
-                SET status = 'inactive'
-                WHERE employee_id = :id
-            ");
-
-            $stmt->execute(['id' => $id]);
+            $this->deactivateLinkedRecords($id);
 
             $this->db->commit();
 
