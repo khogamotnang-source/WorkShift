@@ -57,25 +57,18 @@ public function index()
         ]);
     }
 
-    // Lưu hợp đồng mới
-    public function store()
+    // Chuẩn hóa và kiểm tra dữ liệu hợp đồng dùng chung cho thêm và sửa
+    private function validateContractInput($post, $employeeId, $excludeId = null)
     {
-        $this->checkPermission();
-
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            $this->redirect('/?page=contracts');
-            return;
-        }
-
         $data = [
-            'employee_id' => (int)($_POST['employee_id'] ?? 0),
-            'contract_code' => trim($_POST['contract_code'] ?? ''),
-            'contract_type' => trim($_POST['contract_type'] ?? ''),
-            'start_date' => $_POST['start_date'] ?? '',
-            'end_date' => $_POST['end_date'] ?? '',
-            'salary' => $_POST['salary'] ?? 0,
-            'status' => $_POST['status'] ?? 'active',
-            'description' => trim($_POST['description'] ?? '')
+            'employee_id' => $employeeId,
+            'contract_code' => trim($post['contract_code'] ?? ''),
+            'contract_type' => trim($post['contract_type'] ?? ''),
+            'start_date' => trim($post['start_date'] ?? ''),
+            'end_date' => trim($post['end_date'] ?? ''),
+            'salary' => $post['salary'] ?? 0,
+            'status' => $post['status'] ?? 'active',
+            'description' => trim($post['description'] ?? '')
         ];
 
         if (
@@ -88,11 +81,11 @@ public function index()
         }
 
         if (
-            !in_array($data['status'], ['active', 'expired', 'terminated']) ||
+            !in_array($data['status'], ['active', 'expired', 'terminated'], true) ||
             !is_numeric($data['salary']) ||
-            $data['salary'] < 0
+            (float)$data['salary'] <= 0
         ) {
-            die('Thông tin trạng thái hoặc mức lương không hợp lệ.');
+            die('Thông tin trạng thái hoặc mức lương không hợp lệ (lương cơ bản phải lớn hơn 0).');
         }
 
         if (
@@ -102,11 +95,52 @@ public function index()
             die('Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.');
         }
 
+        $employee = $this->employeeModel->getById($data['employee_id']);
+
+        if (!$employee) {
+            die('Không tìm thấy nhân viên.');
+        }
+
+        if ($excludeId === null && ($employee['employment_status'] ?? '') === 'resigned') {
+            die('Nhân viên đã nghỉ việc, không thể tạo hợp đồng mới.');
+        }
+
+        if (
+            $data['status'] === 'active' &&
+            $this->contractModel->hasOverlappingActiveContract(
+                $data['employee_id'],
+                $data['start_date'],
+                $data['end_date'],
+                $excludeId
+            )
+        ) {
+            die('Nhân viên này đã có hợp đồng đang hiệu lực trùng khoảng thời gian.');
+        }
+
+        return $data;
+    }
+
+    // Lưu hợp đồng mới
+    public function store()
+    {
+        $this->checkPermission();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=contracts');
+            return;
+        }
+
+        $employeeId = (int)($_POST['employee_id'] ?? 0);
+        $data = $this->validateContractInput($_POST, $employeeId, null);
+
         try {
             $this->contractModel->create($data);
 
             $this->redirect('/?page=contracts');
         } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                die('Mã hợp đồng đã tồn tại trong hệ thống.');
+            }
             die('Không thể thêm hợp đồng: ' . htmlspecialchars($e->getMessage()));
         }
     }
@@ -122,6 +156,10 @@ public function index()
 
         if (!$contract) {
             die('Không tìm thấy hợp đồng.');
+        }
+
+        if ($contract['status'] === 'terminated') {
+            die('Không thể chỉnh sửa hợp đồng đã chấm dứt.');
         }
 
         $employees = $this->employeeModel->getAll();
@@ -150,46 +188,21 @@ public function index()
             die('Không tìm thấy hợp đồng.');
         }
 
-        $data = [
-            'employee_id' => (int)($_POST['employee_id'] ?? 0),
-            'contract_code' => trim($_POST['contract_code'] ?? ''),
-            'contract_type' => trim($_POST['contract_type'] ?? ''),
-            'start_date' => $_POST['start_date'] ?? '',
-            'end_date' => $_POST['end_date'] ?? '',
-            'salary' => $_POST['salary'] ?? 0,
-            'status' => $_POST['status'] ?? 'active',
-            'description' => trim($_POST['description'] ?? '')
-        ];
-
-        if (
-            $data['employee_id'] <= 0 ||
-            $data['contract_code'] === '' ||
-            $data['contract_type'] === '' ||
-            $data['start_date'] === ''
-        ) {
-            die('Vui lòng nhập đầy đủ thông tin bắt buộc.');
+        if ($contract['status'] === 'terminated') {
+            die('Không thể chỉnh sửa hợp đồng đã chấm dứt.');
         }
 
-        if (
-            !in_array($data['status'], ['active', 'expired', 'terminated']) ||
-            !is_numeric($data['salary']) ||
-            $data['salary'] < 0
-        ) {
-            die('Thông tin trạng thái hoặc mức lương không hợp lệ.');
-        }
-
-        if (
-            $data['end_date'] !== '' &&
-            $data['end_date'] < $data['start_date']
-        ) {
-            die('Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.');
-        }
+        // Giữ nguyên nhân viên sở hữu hợp đồng khi cập nhật
+        $data = $this->validateContractInput($_POST, (int)$contract['employee_id'], $id);
 
         try {
             $this->contractModel->update($id, $data);
 
             $this->redirect('/?page=contracts');
         } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                die('Mã hợp đồng đã tồn tại trong hệ thống.');
+            }
             die('Không thể cập nhật hợp đồng: ' . htmlspecialchars($e->getMessage()));
         }
     }
