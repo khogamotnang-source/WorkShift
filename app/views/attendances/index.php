@@ -266,6 +266,7 @@ $standardDays = 25;
                     <th>Giờ ra</th>
                     <th>Trạng thái</th>
                     <th>Ghi chú</th>
+                    <th>Thao tác</th>
                 </tr>
             </thead>
 
@@ -318,11 +319,31 @@ $standardDays = 25;
                             </td>
 
                             <td><?= htmlspecialchars($item['note'] ?? '') ?></td>
+
+                            <td>
+                                <div class="employee-actions">
+                                    <a href="<?= BASE_URL ?>/?page=attendances&action=edit&id=<?= (int)$item['id'] ?>"
+                                       class="btn-secondary"
+                                       title="Sửa chấm công">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </a>
+
+                                    <form method="POST"
+                                          action="<?= BASE_URL ?>/?page=attendances&action=delete"
+                                          style="display:inline;"
+                                          onsubmit="return confirm('Bạn có chắc chắn muốn xóa bản ghi chấm công này?');">
+                                        <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
+                                        <button type="submit" class="btn-secondary" title="Xóa chấm công">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="8" style="text-align:center;padding:30px;">
+                        <td colspan="9" style="text-align:center;padding:30px;">
                             Chưa có dữ liệu chấm công trong ngày này.
                         </td>
                     </tr>
