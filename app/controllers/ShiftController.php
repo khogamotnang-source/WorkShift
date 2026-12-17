@@ -569,6 +569,168 @@ class ShiftController extends Controller
         exit;
     }
 
+    // AI xếp ca ngẫu nhiên cân bằng theo tuần
+    public function aiAutoAssign()
+    {
+        $role = $_SESSION['user_role'] ?? '';
+        if (!in_array($role, ['admin', 'hr', 'manager'], true)) {
+            http_response_code(403);
+            die('Bạn không có quyền thực hiện chức năng này.');
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=shifts&action=weekly');
+            return;
+        }
+
+        $weekParam = trim($_POST['week'] ?? date('Y-m-d'));
+        $baseDate = DateTime::createFromFormat('Y-m-d', $weekParam) ?: new DateTime();
+        $dayOfWeek = (int)$baseDate->format('N');
+        $monday = (clone $baseDate)->modify('-' . ($dayOfWeek - 1) . ' days');
+
+        $managedDeptId = $this->getManagedDepartmentId();
+        $departmentFilter = $managedDeptId !== null
+            ? $managedDeptId
+            : (int)($_POST['department_id'] ?? 0);
+
+        $daysMode = trim($_POST['days_mode'] ?? 'mon_sat');
+        $dayCount = $daysMode === 'mon_fri' ? 5 : ($daysMode === 'all_week' ? 7 : 6);
+        $overwrite = ($_POST['overwrite'] ?? '0') === '1';
+
+        $targetDates = [];
+        for ($i = 0; $i < $dayCount; $i++) {
+            $targetDates[] = (clone $monday)->modify("+{$i} days")->format('Y-m-d');
+        }
+        $sundayStr = (clone $monday)->modify('+6 days')->format('Y-m-d');
+        $mondayStr = $monday->format('Y-m-d');
+
+        $employees = $this->employeeModel->getAll('', false, $departmentFilter > 0 ? $departmentFilter : null);
+        if (empty($employees)) {
+            $_SESSION['error'] = 'Không có nhân viên đang làm việc để AI xếp ca.';
+            $this->redirect('/?page=shifts&action=weekly&week=' . urlencode($mondayStr) . '&department_id=' . $departmentFilter);
+            return;
+        }
+
+        $allActiveShifts = $this->shiftModel->getAll(true);
+        $selectedShiftIds = array_map('intval', (array)($_POST['shift_ids'] ?? []));
+        $candidateShifts = array_values(array_filter($allActiveShifts, function ($sh) use ($selectedShiftIds) {
+            return empty($selectedShiftIds) || in_array((int)$sh['id'], $selectedShiftIds, true);
+        }));
+
+        if (empty($candidateShifts)) {
+            $_SESSION['error'] = 'Vui lòng chọn ít nhất một ca làm việc đang hoạt động.';
+            $this->redirect('/?page=shifts&action=weekly&week=' . urlencode($mondayStr) . '&department_id=' . $departmentFilter);
+            return;
+        }
+
+        // Lấy danh sách ngày nghỉ phép đã duyệt trong tuần để AI tự động tránh xếp ca
+        $db = Database::connect();
+        $leaveStmt = $db->prepare("
+            SELECT employee_id, start_date, end_date
+            FROM leave_requests
+            WHERE status = 'approved'
+              AND start_date <= :sunday
+              AND end_date >= :monday
+        ");
+        $leaveStmt->execute(['monday' => $mondayStr, 'sunday' => $sundayStr]);
+        $leaveMap = [];
+        foreach ($leaveStmt->fetchAll(PDO::FETCH_ASSOC) as $lr) {
+            $cur = new DateTime(max($mondayStr, $lr['start_date']));
+            $end = new DateTime(min($sundayStr, $lr['end_date']));
+            while ($cur <= $end) {
+                $leaveMap[(int)$lr['employee_id']][$cur->format('Y-m-d')] = true;
+                $cur->modify('+1 day');
+            }
+        }
+
+        // Lấy các phân ca hiện có trong tuần
+        $existingRaw = $this->shiftModel->getWeeklyAssignments(
+            $mondayStr,
+            $sundayStr,
+            $departmentFilter > 0 ? $departmentFilter : null
+        );
+        $existingMap = [];
+        $empShiftLoad = [];
+        foreach ($employees as $emp) {
+            $empShiftLoad[(int)$emp['id']] = 0;
+        }
+        foreach ($existingRaw as $row) {
+            $eId = (int)$row['employee_id'];
+            $existingMap[$eId][$row['work_date']] = true;
+            if (!$overwrite && isset($empShiftLoad[$eId])) {
+                $empShiftLoad[$eId]++;
+            }
+        }
+
+        $assignedCount = 0;
+        $skippedLeaveCount = 0;
+        $shiftPoolCount = count($candidateShifts);
+
+        try {
+            $db->beginTransaction();
+
+            foreach ($targetDates as $d) {
+                // Xáo trộn ngẫu nhiên thứ tự ca mỗi ngày để phân bổ tự nhiên
+                $dayShifts = $candidateShifts;
+                shuffle($dayShifts);
+
+                // Sắp xếp nhân viên ưu tiên người có ít ca nhất trong tuần + ngẫu nhiên khi bằng nhau
+                $dayEmployees = $employees;
+                shuffle($dayEmployees);
+                usort($dayEmployees, function ($a, $b) use ($empShiftLoad) {
+                    return ($empShiftLoad[(int)$a['id']] ?? 0) <=> ($empShiftLoad[(int)$b['id']] ?? 0);
+                });
+
+                $shiftCursor = 0;
+                foreach ($dayEmployees as $emp) {
+                    $empId = (int)$emp['id'];
+
+                    if (!empty($leaveMap[$empId][$d])) {
+                        $skippedLeaveCount++;
+                        continue;
+                    }
+
+                    if (!$overwrite && !empty($existingMap[$empId][$d])) {
+                        continue;
+                    }
+
+                    $chosenShift = $dayShifts[$shiftCursor % $shiftPoolCount];
+                    $shiftCursor++;
+
+                    $this->shiftModel->upsertSingleAssignment(
+                        $empId,
+                        (int)$chosenShift['id'],
+                        $d,
+                        'AI xếp ca ngẫu nhiên cân bằng',
+                        $_SESSION['user_id'] ?? null
+                    );
+
+                    $empShiftLoad[$empId] = ($empShiftLoad[$empId] ?? 0) + 1;
+                    $assignedCount++;
+                }
+            }
+
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $_SESSION['error'] = 'Không thể chạy AI xếp ca: ' . $e->getMessage();
+            $this->redirect('/?page=shifts&action=weekly&week=' . urlencode($mondayStr) . '&department_id=' . $departmentFilter);
+            return;
+        }
+
+        $this->logActivity(
+            'AI xếp ca ngẫu nhiên',
+            "AI đã xếp {$assignedCount} ca cho tuần từ " . date('d/m/Y', strtotime($mondayStr)) . " (bỏ qua {$skippedLeaveCount} ngày nghỉ phép)."
+        );
+
+        $_SESSION['success'] = "AI đã xếp ngẫu nhiên cân bằng {$assignedCount} ca trong tuần"
+            . ($skippedLeaveCount > 0 ? " (tự động bỏ qua {$skippedLeaveCount} ngày nhân viên đang nghỉ phép đã duyệt)." : '.');
+
+        $this->redirect('/?page=shifts&action=weekly&week=' . urlencode($mondayStr) . '&department_id=' . $departmentFilter);
+    }
+
     // Lịch ca làm việc của chính nhân viên đang đăng nhập
     public function myShifts()
     {
