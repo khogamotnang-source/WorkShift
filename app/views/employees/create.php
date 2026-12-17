@@ -17,9 +17,11 @@
     <form method="POST" action="<?= BASE_URL ?>/?page=employees&action=store">
 
         <div class="form-group">
-            <label>Mã nhân viên *</label>
-            <input type="text" name="employee_code" required placeholder="VD: WS001"
+            <label>Mã nhân viên (tạo tự động)</label>
+            <input type="text" name="employee_code" readonly
+                   style="background:#f1f5f9; color:#334155; font-weight:700;"
                    value="<?= htmlspecialchars($old['employee_code'] ?? '') ?>">
+            <small>Hệ thống tự động cấp mã tiếp theo và tạo tài khoản + mật khẩu khởi tạo khi lưu.</small>
         </div>
 
         <div class="form-group">

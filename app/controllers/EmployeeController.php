@@ -246,16 +246,31 @@ class EmployeeController extends Controller
     {
         $departments = $this->departmentModel->getAll();
         $positions = $this->positionModel->getAll();
+        $suggestedCode = $this->employeeModel->generateNextEmployeeCode();
 
         $this->view('employees/create', [
             'departments' => $departments,
             'positions' => $positions,
-            'old' => ['hire_date' => date('Y-m-d')],
+            'old' => [
+                'employee_code' => $suggestedCode,
+                'hire_date' => date('Y-m-d'),
+            ],
             'error' => ''
         ]);
     }
 
-    // Xử lý thêm nhân viên
+    private function generateInitialPassword($length = 10)
+    {
+        $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+        $pass = 'Ws';
+        $max = strlen($chars) - 1;
+        for ($i = 2; $i < $length; $i++) {
+            $pass .= $chars[random_int(0, $max)];
+        }
+        return $pass;
+    }
+
+    // Xử lý thêm nhân viên (tự động tạo mã NV + tài khoản + mật khẩu khởi tạo)
     public function store()
     {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -263,7 +278,10 @@ class EmployeeController extends Controller
             return;
         }
 
-        [$data, $error] = $this->validateAndExtractData($_POST, false, null);
+        $post = $_POST;
+        $post['employee_code'] = $this->employeeModel->generateNextEmployeeCode();
+
+        [$data, $error] = $this->validateAndExtractData($post, false, null);
 
         if ($error !== '') {
             $this->view('employees/create', [
@@ -277,6 +295,35 @@ class EmployeeController extends Controller
 
         try {
             $this->employeeModel->create($data);
+            $newEmployeeId = $this->employeeModel->getLastInsertId();
+
+            // Tự động tạo tài khoản & mật khẩu khởi tạo
+            $userModel = $this->model('User');
+            $loginEmail = $data['email'] !== '' && !$userModel->emailExists($data['email'])
+                ? $data['email']
+                : (strtolower($data['employee_code']) . '@workship.vn');
+
+            while ($userModel->emailExists($loginEmail)) {
+                $loginEmail = strtolower($data['employee_code']) . random_int(10, 99) . '@workship.vn';
+            }
+
+            $plainPassword = $this->generateInitialPassword(10);
+
+            $userModel->create([
+                'employee_id' => $newEmployeeId,
+                'full_name' => $data['full_name'],
+                'email' => $loginEmail,
+                'password' => $plainPassword,
+                'initial_password' => $plainPassword,
+                'role' => 'employee',
+            ]);
+
+            $this->logActivity(
+                'Thêm nhân viên & tạo tài khoản',
+                "Thêm nhân viên {$data['full_name']} ({$data['employee_code']}) và tạo tự động tài khoản {$loginEmail}."
+            );
+
+            $_SESSION['success'] = "Đã thêm nhân viên {$data['full_name']} (Mã: {$data['employee_code']}). Tài khoản tự động: {$loginEmail} | Mật khẩu khởi tạo: {$plainPassword} (đã lưu trong Quản lý tài khoản → Chi tiết).";
             $this->redirect('/?page=employees');
         } catch (PDOException $e) {
             $msg = $e->getCode() === '23000'
