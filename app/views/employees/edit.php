@@ -2,7 +2,7 @@
 <div class="page-heading">
     <div>
         <h1>Sửa thông tin nhân viên</h1>
-        <p>Cập nhật hồ sơ nhân viên WorkShip</p>
+        <p>Cập nhật hồ sơ nhân viên WorkShift</p>
     </div>
 </div>
 

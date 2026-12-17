@@ -38,7 +38,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (sidebarMenu) {
         const saveScroll = function () {
             try {
-                sessionStorage.setItem('workship_sidebar_scroll', String(sidebarMenu.scrollTop));
+                sessionStorage.setItem('workshift_sidebar_scroll', String(sidebarMenu.scrollTop));
             } catch (e) {}
         };
 

@@ -301,10 +301,10 @@ class EmployeeController extends Controller
             $userModel = $this->model('User');
             $loginEmail = $data['email'] !== '' && !$userModel->emailExists($data['email'])
                 ? $data['email']
-                : (strtolower($data['employee_code']) . '@workship.vn');
+                : (strtolower($data['employee_code']) . '@workshift.vn');
 
             while ($userModel->emailExists($loginEmail)) {
-                $loginEmail = strtolower($data['employee_code']) . random_int(10, 99) . '@workship.vn';
+                $loginEmail = strtolower($data['employee_code']) . random_int(10, 99) . '@workshift.vn';
             }
 
             $plainPassword = $this->generateInitialPassword(10);

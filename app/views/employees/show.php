@@ -19,7 +19,7 @@ $gender = $employee['gender'] ?? '';
 <div class="page-heading">
     <div>
         <h1>Chi tiết nhân viên</h1>
-        <p>Thông tin hồ sơ nhân viên WorkShip</p>
+        <p>Thông tin hồ sơ nhân viên WorkShift</p>
     </div>
 
     <div>

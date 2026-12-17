@@ -2,7 +2,7 @@
 <?php
 
 // ===================================
-// WORKSHIP CONFIGURATION
+// WORKSHIFT CONFIGURATION
 // ===================================
 
 // Đường dẫn gốc dự án

@@ -14,7 +14,7 @@ $statusLabels = [
 <div class="page-heading">
     <div>
         <h1>Quản lý nhân sự</h1>
-        <p>Quản lý hồ sơ và theo dõi tình trạng nhân sự trong WorkShip</p>
+        <p>Quản lý hồ sơ và theo dõi tình trạng nhân sự trong WorkShift</p>
     </div>
 </div>
 

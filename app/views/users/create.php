@@ -52,7 +52,7 @@
                 <input
                     type="email"
                     name="email"
-                    placeholder="example@workship.vn"
+                    placeholder="example@workshift.vn"
                     required
                 >
             </div>

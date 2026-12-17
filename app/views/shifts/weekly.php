@@ -314,8 +314,8 @@ foreach (($shifts ?? []) as $idx => $sh) {
 </div>
 
 <script>
-const WORKSHIP_CSRF = <?= json_encode(csrf_token()) ?>;
-const WORKSHIP_BASE = <?= json_encode(BASE_URL) ?>;
+const WORKSHIFT_CSRF = <?= json_encode(csrf_token()) ?>;
+const WORKSHIFT_BASE = <?= json_encode(BASE_URL) ?>;
 const SHIFT_THEME_MAP = <?= json_encode($shiftColorMap) ?>;
 
 let rosterEditMode = false;
@@ -453,11 +453,11 @@ async function confirmRosterChanges() {
     }
 
     const fd = new FormData();
-    fd.append('csrf_token', WORKSHIP_CSRF);
+    fd.append('csrf_token', WORKSHIFT_CSRF);
     fd.append('changes', JSON.stringify(stagedOps));
 
     try {
-        const res = await fetch(`${WORKSHIP_BASE}/?page=shifts&action=saveWeeklyBatch`, {
+        const res = await fetch(`${WORKSHIFT_BASE}/?page=shifts&action=saveWeeklyBatch`, {
             method: 'POST',
             body: fd
         });
