@@ -371,14 +371,17 @@ class ShiftController extends Controller
         );
 
         $assignmentGrid = [];
+        $shiftDayGrid = [];
         $dayCounts = array_fill_keys($weekDates, 0);
         $empStats = [];
         $totalScheduledHours = 0.0;
 
         foreach ($rawAssignments as $row) {
             $eId = (int)$row['employee_id'];
+            $sId = (int)$row['shift_id'];
             $wDate = $row['work_date'];
             $assignmentGrid[$eId][$wDate] = $row;
+            $shiftDayGrid[$sId][$wDate][] = $row;
 
             if (isset($dayCounts[$wDate])) {
                 $dayCounts[$wDate]++;
@@ -399,6 +402,22 @@ class ShiftController extends Controller
             $totalScheduledHours += $hours;
         }
 
+        // Bổ sung thông tin nhân viên vào shiftDayGrid
+        $empLookup = [];
+        foreach ($employees as $emp) {
+            $empLookup[(int)$emp['id']] = $emp;
+        }
+        foreach ($shiftDayGrid as $sId => &$dates) {
+            foreach ($dates as $wDate => &$items) {
+                foreach ($items as &$item) {
+                    $eInfo = $empLookup[(int)$item['employee_id']] ?? null;
+                    $item['employee_name'] = $eInfo['full_name'] ?? ('NV #' . $item['employee_id']);
+                    $item['employee_code'] = $eInfo['employee_code'] ?? '';
+                }
+            }
+        }
+        unset($dates, $items, $item);
+
         $this->view('shifts/weekly', [
             'weekDates' => $weekDates,
             'monday' => $monday->format('Y-m-d'),
@@ -411,6 +430,7 @@ class ShiftController extends Controller
             'departmentFilter' => $departmentFilter,
             'isManager' => ($managedDeptId !== null),
             'assignmentGrid' => $assignmentGrid,
+            'shiftDayGrid' => $shiftDayGrid,
             'dayCounts' => $dayCounts,
             'empStats' => $empStats,
             'totalAssignments' => count($rawAssignments),
@@ -566,6 +586,106 @@ class ShiftController extends Controller
 
         $this->shiftModel->deleteAssignment($id);
         echo json_encode(['success' => true]);
+        exit;
+    }
+
+    // AJAX: Lưu hàng loạt thay đổi kéo-thả sau khi người dùng bấm Xác nhận thay đổi ca
+    public function saveWeeklyBatch()
+    {
+        header('Content-Type: application/json; charset=UTF-8');
+        $role = $_SESSION['user_role'] ?? '';
+        if (!in_array($role, ['admin', 'hr', 'manager'], true) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Không có quyền hoặc phương thức không hợp lệ.']);
+            exit;
+        }
+
+        $rawChanges = $_POST['changes'] ?? '[]';
+        $changes = json_decode((string)$rawChanges, true);
+        if (!is_array($changes) || empty($changes)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Không có thay đổi nào để lưu.']);
+            exit;
+        }
+
+        $managedDeptId = $this->getManagedDepartmentId();
+        $db = Database::connect();
+        $applied = 0;
+
+        try {
+            $db->beginTransaction();
+
+            foreach ($changes as $ch) {
+                $op = $ch['op'] ?? '';
+                if ($op === 'delete') {
+                    $assignId = (int)($ch['assign_id'] ?? 0);
+                    $empId = (int)($ch['employee_id'] ?? 0);
+                    $workDate = trim((string)($ch['work_date'] ?? ''));
+
+                    if ($assignId > 0) {
+                        $existing = $this->shiftModel->getAssignmentById($assignId);
+                        if ($existing) {
+                            if ($managedDeptId !== null && (int)$existing['department_id'] !== $managedDeptId) {
+                                throw new Exception('Không có quyền xóa ca ngoài phòng ban.');
+                            }
+                            $this->shiftModel->deleteAssignment($assignId);
+                            $applied++;
+                        }
+                    } elseif ($empId > 0 && $workDate !== '') {
+                        $emp = $this->employeeModel->getById($empId);
+                        if ($emp && $managedDeptId !== null && (int)($emp['department_id'] ?? 0) !== $managedDeptId) {
+                            throw new Exception('Không có quyền xóa ca ngoài phòng ban.');
+                        }
+                        $del = $db->prepare("DELETE FROM shift_assignments WHERE employee_id = :eid AND work_date = :wd");
+                        $del->execute(['eid' => $empId, 'wd' => $workDate]);
+                        $applied++;
+                    }
+                } elseif ($op === 'assign') {
+                    $empId = (int)($ch['employee_id'] ?? 0);
+                    $shiftId = (int)($ch['shift_id'] ?? 0);
+                    $workDate = trim((string)($ch['work_date'] ?? ''));
+                    $dateObj = DateTime::createFromFormat('Y-m-d', $workDate);
+
+                    if ($empId <= 0 || $shiftId <= 0 || !$dateObj || $dateObj->format('Y-m-d') !== $workDate) {
+                        throw new Exception('Dữ liệu phân ca không hợp lệ.');
+                    }
+
+                    $emp = $this->employeeModel->getById($empId);
+                    if (!$emp || ($emp['employment_status'] ?? '') === 'resigned') {
+                        throw new Exception('Nhân viên không hợp lệ hoặc đã nghỉ việc.');
+                    }
+                    if ($managedDeptId !== null && (int)($emp['department_id'] ?? 0) !== $managedDeptId) {
+                        throw new Exception('Chỉ được phân ca cho nhân viên phòng ban mình.');
+                    }
+
+                    $shift = $this->shiftModel->getById($shiftId);
+                    if (!$shift || $shift['status'] !== 'active') {
+                        throw new Exception('Ca làm việc không hợp lệ.');
+                    }
+
+                    $this->shiftModel->upsertSingleAssignment(
+                        $empId,
+                        $shiftId,
+                        $workDate,
+                        '',
+                        $_SESSION['user_id'] ?? null
+                    );
+                    $applied++;
+                }
+            }
+
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+            exit;
+        }
+
+        $this->logActivity('Xác nhận thay đổi ca tuần', "Lưu {$applied} thay đổi phân ca từ bảng kéo-thả.");
+        echo json_encode(['success' => true, 'applied' => $applied]);
         exit;
     }
 

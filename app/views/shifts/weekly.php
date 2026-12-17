@@ -16,14 +16,27 @@ foreach (($shifts ?? []) as $idx => $sh) {
         <p>
             Tuần từ <strong><?= date('d/m/Y', strtotime($monday)) ?></strong>
             đến <strong><?= date('d/m/Y', strtotime($sunday)) ?></strong>
-            · Kéo thả ca làm việc trực tiếp trên lịch
+            · Lịch tổng quan theo ca &amp; kéo thả nhân viên
         </p>
     </div>
 
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <button type="button" class="btn btn-warning-solid" id="btnEnableEdit" onclick="enableRosterEditMode()">
+            <i class="fa-solid fa-pen-to-square"></i> Thay đổi ca
+        </button>
+
+        <button type="button" class="btn btn-success" id="btnConfirmChanges" style="display:none;" onclick="confirmRosterChanges()">
+            <i class="fa-solid fa-check-double"></i> Xác nhận thay đổi ca (<span id="pendingChangeCount">0</span>)
+        </button>
+
+        <button type="button" class="btn btn-secondary" id="btnCancelChanges" style="display:none;" onclick="cancelRosterChanges()">
+            <i class="fa-solid fa-xmark"></i> Hủy thay đổi
+        </button>
+
         <button type="button" class="btn btn-ai" onclick="openAiScheduleModal()">
             <i class="fa-solid fa-wand-magic-sparkles"></i> AI Xếp ca ngẫu nhiên
         </button>
+
         <a href="<?= BASE_URL ?>/?page=shifts" class="btn btn-secondary">
             <i class="fa-solid fa-sliders"></i> Thiết lập ca
         </a>
@@ -36,6 +49,13 @@ foreach (($shifts ?? []) as $idx => $sh) {
 <?php if (!empty($_SESSION['success'])): ?>
     <div class="alert alert-success"><?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?></div>
 <?php endif; ?>
+
+<div id="editModeBanner" class="roster-lock-banner locked">
+    <i class="fa-solid fa-shield-halved"></i>
+    <span id="editModeText">
+        <strong>Chế độ xem an toàn:</strong> Kéo thả đang được khóa để tránh thao tác nhầm. Bấm <strong>"Thay đổi ca"</strong> để bắt đầu điều chỉnh lịch.
+    </span>
+</div>
 
 <!-- TỔNG QUAN TUẦN -->
 <div class="stats-grid" style="margin-bottom: 20px;">
@@ -76,7 +96,7 @@ foreach (($shifts ?? []) as $idx => $sh) {
     </div>
 </div>
 
-<!-- ĐIỀU HƯỚNG TUẦN & BẢNG KÉO THẢ CA MẪU -->
+<!-- ĐIỀU HƯỚNG TUẦN & DANH SÁCH NHÂN VIÊN KÉO THẢ -->
 <div class="content-card" style="margin-bottom: 20px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom: 16px;">
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -94,63 +114,76 @@ foreach (($shifts ?? []) as $idx => $sh) {
             </a>
         </div>
 
-        <?php if (empty($isManager)): ?>
-            <form method="get" action="<?= BASE_URL ?>/" style="display:flex; gap:8px; align-items:center; margin:0;">
-                <input type="hidden" name="page" value="shifts">
-                <input type="hidden" name="action" value="weekly">
-                <input type="hidden" name="week" value="<?= htmlspecialchars($monday) ?>">
-                <select name="department_id" onchange="this.form.submit()" style="padding:8px 12px; border-radius:10px; border:1px solid #cbd5e1; font-size:13px;">
-                    <option value="0">Tất cả phòng ban</option>
-                    <?php foreach (($departments ?? []) as $dept): ?>
-                        <option value="<?= (int)$dept['id'] ?>" <?= ((int)$departmentFilter === (int)$dept['id']) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($dept['department_name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </form>
-        <?php endif; ?>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <input type="text"
+                   id="empPoolSearch"
+                   placeholder="Tìm nhân viên để kéo..."
+                   oninput="filterEmployeePool(this.value)"
+                   style="padding:8px 12px; border-radius:10px; border:1px solid #cbd5e1; font-size:13px; width:210px;">
+
+            <?php if (empty($isManager)): ?>
+                <form method="get" action="<?= BASE_URL ?>/" style="display:flex; gap:8px; align-items:center; margin:0;">
+                    <input type="hidden" name="page" value="shifts">
+                    <input type="hidden" name="action" value="weekly">
+                    <input type="hidden" name="week" value="<?= htmlspecialchars($monday) ?>">
+                    <select name="department_id" onchange="this.form.submit()" style="padding:8px 12px; border-radius:10px; border:1px solid #cbd5e1; font-size:13px;">
+                        <option value="0">Tất cả phòng ban</option>
+                        <?php foreach (($departments ?? []) as $dept): ?>
+                            <option value="<?= (int)$dept['id'] ?>" <?= ((int)$departmentFilter === (int)$dept['id']) ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($dept['department_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
+            <?php endif; ?>
+        </div>
     </div>
 
     <div class="shift-palette-bar">
         <span class="shift-palette-label">
-            <i class="fa-solid fa-hand-pointer"></i> Kéo ca vào lịch:
+            <i class="fa-solid fa-users-viewfinder"></i> Kéo nhân viên vào ô ca bên dưới:
         </span>
-        <div class="shift-palette-list">
-            <?php foreach (($shifts ?? []) as $sh): ?>
-                <?php $themeClass = $shiftColorMap[(int)$sh['id']] ?? 'shift-theme-0'; ?>
-                <div class="shift-chip <?= $themeClass ?>"
-                     draggable="true"
-                     data-drag-type="palette"
-                     data-shift-id="<?= (int)$sh['id'] ?>"
-                     data-shift-name="<?= htmlspecialchars($sh['shift_name']) ?>"
-                     data-start-time="<?= substr((string)$sh['start_time'], 0, 5) ?>"
-                     data-end-time="<?= substr((string)$sh['end_time'], 0, 5) ?>"
-                     data-theme="<?= $themeClass ?>">
-                    <i class="fa-solid fa-grip-vertical"></i>
-                    <span><?= htmlspecialchars($sh['shift_name']) ?></span>
-                    <small><?= substr((string)$sh['start_time'], 0, 5) ?>–<?= substr((string)$sh['end_time'], 0, 5) ?></small>
-                </div>
-            <?php endforeach; ?>
+        <div class="shift-palette-list" id="employeePoolList">
+            <?php if (empty($employees)): ?>
+                <span style="color:#94a3b8; font-size:13px;">Không có nhân viên đang làm việc.</span>
+            <?php else: ?>
+                <?php foreach ($employees as $emp): ?>
+                    <?php
+                    $empId = (int)$emp['id'];
+                    $st = $empStats[$empId] ?? ['count' => 0, 'hours' => 0];
+                    $initial = mb_strtoupper(mb_substr(trim($emp['full_name']), 0, 1, 'UTF-8'), 'UTF-8');
+                    ?>
+                    <div class="emp-drag-chip locked"
+                         draggable="false"
+                         data-drag-type="employee-pool"
+                         data-emp-id="<?= $empId ?>"
+                         data-emp-name="<?= htmlspecialchars($emp['full_name']) ?>"
+                         data-emp-code="<?= htmlspecialchars($emp['employee_code'] ?? '') ?>"
+                         data-search="<?= htmlspecialchars(mb_strtolower($emp['full_name'] . ' ' . ($emp['employee_code'] ?? ''), 'UTF-8')) ?>">
+                        <span class="emp-chip-avatar"><?= htmlspecialchars($initial) ?></span>
+                        <span class="emp-chip-name"><?= htmlspecialchars($emp['full_name']) ?></span>
+                        <small class="emp-chip-meta"><?= (int)$st['count'] ?> ca</small>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
         </div>
     </div>
 </div>
 
-<!-- MA TRẬN PHÂN CA KÉO THẢ -->
+<!-- BẢNG TỔNG QUAN CA x NGÀY (KÉO THẢ NHÂN VIÊN) -->
 <div class="content-card">
     <div class="table-responsive">
-        <table class="data-table roster-table" id="rosterTable">
+        <table class="data-table roster-table" id="rosterBoard">
             <thead>
                 <tr>
-                    <th style="min-width: 210px;">Nhân viên</th>
+                    <th style="min-width: 185px;">Ca làm việc</th>
                     <?php foreach ($weekDates as $idx => $d): ?>
                         <?php $isToday = ($d === $todayStr); ?>
-                        <th style="min-width: 140px; text-align:center; <?= $isToday ? 'background:#eff6ff; color:#1d4ed8;' : '' ?>">
-                            <div style="display:flex; justify-content:center; align-items:center; gap:6px;">
-                                <span><?= $dayNames[$idx] ?> · <?= date('d/m', strtotime($d)) ?></span>
-                            </div>
+                        <th style="min-width: 155px; text-align:center; <?= $isToday ? 'background:#eff6ff; color:#1d4ed8;' : '' ?>">
+                            <div><?= $dayNames[$idx] ?> · <?= date('d/m', strtotime($d)) ?></div>
                             <div style="margin-top:4px;">
                                 <span class="badge badge-info day-coverage-badge" data-date="<?= htmlspecialchars($d) ?>">
-                                    <?= (int)($dayCounts[$d] ?? 0) ?> ca
+                                    <?= (int)($dayCounts[$d] ?? 0) ?> nhân sự
                                 </span>
                             </div>
                         </th>
@@ -158,64 +191,62 @@ foreach (($shifts ?? []) as $idx => $sh) {
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($employees)): ?>
+                <?php if (empty($shifts)): ?>
                     <tr>
                         <td colspan="8" style="text-align:center; padding: 28px; color: #64748b;">
-                            Không có nhân viên đang làm việc trong phạm vi lọc.
+                            Chưa có ca làm việc nào đang hoạt động.
                         </td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($employees as $emp): ?>
+                    <?php foreach ($shifts as $sh): ?>
                         <?php
-                        $empId = (int)$emp['id'];
-                        $st = $empStats[$empId] ?? ['count' => 0, 'hours' => 0];
+                        $sId = (int)$sh['id'];
+                        $themeClass = $shiftColorMap[$sId] ?? 'shift-theme-0';
                         ?>
-                        <tr data-emp-row="<?= $empId ?>">
-                            <td>
-                                <strong><?= htmlspecialchars($emp['full_name']) ?></strong>
-                                <div style="font-size: 12px; color: #64748b;">
-                                    <?= htmlspecialchars($emp['employee_code'] ?? '') ?>
-                                    <?php if (!empty($emp['department_name'])): ?>
-                                        · <?= htmlspecialchars($emp['department_name']) ?>
-                                    <?php endif; ?>
-                                </div>
-                                <div style="margin-top:4px; font-size:11px; color:#2563eb; font-weight:600;">
-                                    <?= (int)$st['count'] ?> ca · <?= number_format((float)$st['hours'], 1) ?>h
+                        <tr>
+                            <td style="vertical-align: top;">
+                                <div class="shift-row-header <?= $themeClass ?>">
+                                    <strong><?= htmlspecialchars($sh['shift_name']) ?></strong>
+                                    <div style="font-size:12px; opacity:0.85; margin-top:2px;">
+                                        <i class="fa-regular fa-clock"></i>
+                                        <?= substr((string)$sh['start_time'], 0, 5) ?> – <?= substr((string)$sh['end_time'], 0, 5) ?>
+                                    </div>
                                 </div>
                             </td>
 
                             <?php foreach ($weekDates as $d): ?>
-                                <?php
-                                $assign = $assignmentGrid[$empId][$d] ?? null;
-                                $themeClass = $assign ? ($shiftColorMap[(int)$assign['shift_id']] ?? 'shift-theme-0') : '';
-                                ?>
-                                <td class="roster-cell"
-                                    data-emp-id="<?= $empId ?>"
+                                <?php $assignedList = $shiftDayGrid[$sId][$d] ?? []; ?>
+                                <td class="roster-cell shift-drop-zone"
+                                    data-shift-id="<?= $sId ?>"
                                     data-date="<?= htmlspecialchars($d) ?>">
-                                    <?php if ($assign): ?>
-                                        <div class="roster-card <?= $themeClass ?>"
-                                             draggable="true"
-                                             data-drag-type="assignment"
-                                             data-assign-id="<?= (int)$assign['id'] ?>"
-                                             data-shift-id="<?= (int)$assign['shift_id'] ?>"
-                                             data-theme="<?= $themeClass ?>">
-                                            <div class="roster-card-title">
-                                                <?= htmlspecialchars($assign['shift_name']) ?>
+                                    <div class="shift-emp-stack">
+                                        <?php foreach ($assignedList as $item): ?>
+                                            <div class="emp-assigned-pill <?= $themeClass ?>"
+                                                 draggable="false"
+                                                 data-drag-type="assigned-emp"
+                                                 data-assign-id="<?= (int)$item['id'] ?>"
+                                                 data-emp-id="<?= (int)$item['employee_id'] ?>"
+                                                 data-emp-name="<?= htmlspecialchars($item['employee_name']) ?>"
+                                                 data-emp-code="<?= htmlspecialchars($item['employee_code'] ?? '') ?>"
+                                                 data-shift-id="<?= $sId ?>"
+                                                 data-date="<?= htmlspecialchars($d) ?>">
+                                                <div class="emp-pill-info">
+                                                    <strong><?= htmlspecialchars($item['employee_name']) ?></strong>
+                                                    <?php if (!empty($item['employee_code'])): ?>
+                                                        <span><?= htmlspecialchars($item['employee_code']) ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <button type="button"
+                                                        class="roster-card-del"
+                                                        title="Xóa khỏi ca"
+                                                        style="display:none;"
+                                                        onclick="stageRemoveEmployee(this)">
+                                                    <i class="fa-solid fa-xmark"></i>
+                                                </button>
                                             </div>
-                                            <div class="roster-card-time">
-                                                <?= substr((string)$assign['start_time'], 0, 5) ?> –
-                                                <?= substr((string)$assign['end_time'], 0, 5) ?>
-                                            </div>
-                                            <button type="button"
-                                                    class="roster-card-del"
-                                                    title="Xóa ca này"
-                                                    onclick="deleteRosterAssignment(<?= (int)$assign['id'] ?>, this)">
-                                                <i class="fa-solid fa-xmark"></i>
-                                            </button>
-                                        </div>
-                                    <?php else: ?>
-                                        <div class="roster-empty-hint">Kéo ca vào đây</div>
-                                    <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <div class="roster-drop-placeholder">+ Thả nhân viên</div>
                                 </td>
                             <?php endforeach; ?>
                         </tr>
@@ -283,6 +314,14 @@ foreach (($shifts ?? []) as $idx => $sh) {
 </div>
 
 <script>
+const WORKSHIP_CSRF = <?= json_encode(csrf_token()) ?>;
+const WORKSHIP_BASE = <?= json_encode(BASE_URL) ?>;
+const SHIFT_THEME_MAP = <?= json_encode($shiftColorMap) ?>;
+
+let rosterEditMode = false;
+let stagedOps = [];
+let dragItem = null;
+
 function openAiScheduleModal() {
     const m = document.getElementById('aiScheduleModal');
     if (m) m.classList.add('open');
@@ -293,33 +332,60 @@ function closeAiScheduleModal() {
     if (m) m.classList.remove('open');
 }
 
-const WORKSHIP_CSRF = <?= json_encode(csrf_token()) ?>;
-const WORKSHIP_BASE = <?= json_encode(BASE_URL) ?>;
-const SHIFT_THEME_MAP = <?= json_encode($shiftColorMap) ?>;
+function filterEmployeePool(q) {
+    const term = (q || '').trim().toLowerCase();
+    document.querySelectorAll('#employeePoolList .emp-drag-chip').forEach(chip => {
+        const hay = chip.dataset.search || '';
+        chip.style.display = (!term || hay.includes(term)) ? '' : 'none';
+    });
+}
 
-let dragPayload = null;
+function enableRosterEditMode() {
+    rosterEditMode = true;
+    document.getElementById('btnEnableEdit').style.display = 'none';
+    document.getElementById('btnConfirmChanges').style.display = '';
+    document.getElementById('btnCancelChanges').style.display = '';
 
-function buildRosterCardHtml(assign) {
-    const theme = SHIFT_THEME_MAP[assign.shift_id] || 'shift-theme-0';
-    const start = String(assign.start_time || '').slice(0, 5);
-    const end = String(assign.end_time || '').slice(0, 5);
-    return `
-        <div class="roster-card ${theme}"
-             draggable="true"
-             data-drag-type="assignment"
-             data-assign-id="${assign.id}"
-             data-shift-id="${assign.shift_id}"
-             data-theme="${theme}">
-            <div class="roster-card-title">${escapeHtml(assign.shift_name)}</div>
-            <div class="roster-card-time">${start} – ${end}</div>
-            <button type="button"
-                    class="roster-card-del"
-                    title="Xóa ca này"
-                    onclick="deleteRosterAssignment(${assign.id}, this)">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
-    `;
+    const banner = document.getElementById('editModeBanner');
+    banner.classList.remove('locked');
+    banner.classList.add('editing');
+    document.getElementById('editModeText').innerHTML =
+        '<strong>Đang ở chế độ Thay đổi ca:</strong> Kéo thả nhân viên vào các ô ca hoặc bấm <strong>×</strong> để xóa. Sau đó bấm <strong>"Xác nhận thay đổi ca"</strong> để lưu.';
+
+    document.querySelectorAll('.emp-drag-chip, .emp-assigned-pill').forEach(el => {
+        el.setAttribute('draggable', 'true');
+        el.classList.remove('locked');
+    });
+    document.querySelectorAll('.emp-assigned-pill .roster-card-del').forEach(btn => {
+        btn.style.display = '';
+    });
+    document.querySelectorAll('.roster-drop-placeholder').forEach(ph => {
+        ph.style.display = 'block';
+    });
+}
+
+function cancelRosterChanges() {
+    if (stagedOps.length > 0 && !confirm('Bạn có thay đổi chưa lưu. Hủy bỏ tất cả thay đổi này?')) {
+        return;
+    }
+    window.location.reload();
+}
+
+function updatePendingBadge() {
+    const el = document.getElementById('pendingChangeCount');
+    if (el) el.textContent = stagedOps.length;
+}
+
+function refreshCoverageBadges() {
+    let total = 0;
+    document.querySelectorAll('.day-coverage-badge').forEach(badge => {
+        const d = badge.dataset.date;
+        const cnt = document.querySelectorAll(`.shift-drop-zone[data-date="${d}"] .emp-assigned-pill`).length;
+        badge.textContent = cnt + ' nhân sự';
+        total += cnt;
+    });
+    const kpi = document.getElementById('kpiTotalAssignments');
+    if (kpi) kpi.textContent = total.toLocaleString('vi-VN');
 }
 
 function escapeHtml(str) {
@@ -330,141 +396,179 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
-function refreshRosterCounters() {
-    let total = 0;
-    document.querySelectorAll('.day-coverage-badge').forEach(badge => {
-        const d = badge.dataset.date;
-        const count = document.querySelectorAll(`.roster-cell[data-date="${d}"] .roster-card`).length;
-        badge.textContent = count + ' ca';
-        total += count;
-    });
-    const kpi = document.getElementById('kpiTotalAssignments');
-    if (kpi) {
-        kpi.textContent = total.toLocaleString('vi-VN');
-    }
+function createAssignedPill(empId, empName, empCode, shiftId, dateStr, assignId) {
+    const theme = SHIFT_THEME_MAP[shiftId] || 'shift-theme-0';
+    const div = document.createElement('div');
+    div.className = `emp-assigned-pill ${theme} pending-change`;
+    div.setAttribute('draggable', rosterEditMode ? 'true' : 'false');
+    div.dataset.dragType = 'assigned-emp';
+    div.dataset.assignId = assignId || '';
+    div.dataset.empId = empId;
+    div.dataset.empName = empName;
+    div.dataset.empCode = empCode || '';
+    div.dataset.shiftId = shiftId;
+    div.dataset.date = dateStr;
+
+    div.innerHTML = `
+        <div class="emp-pill-info">
+            <strong>${escapeHtml(empName)}</strong>
+            ${empCode ? `<span>${escapeHtml(empCode)}</span>` : ''}
+        </div>
+        <button type="button"
+                class="roster-card-del"
+                title="Xóa khỏi ca"
+                style="${rosterEditMode ? '' : 'display:none;'}"
+                onclick="stageRemoveEmployee(this)">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+    `;
+    bindDraggable(div);
+    return div;
 }
 
-async function deleteRosterAssignment(id, btn) {
-    const cell = btn.closest('.roster-cell');
+function stageRemoveEmployee(btn) {
+    if (!rosterEditMode) return;
+    const pill = btn.closest('.emp-assigned-pill');
+    if (!pill) return;
+
+    stagedOps.push({
+        op: 'delete',
+        assign_id: pill.dataset.assignId || 0,
+        employee_id: pill.dataset.empId,
+        work_date: pill.dataset.date
+    });
+    pill.remove();
+    updatePendingBadge();
+    refreshCoverageBadges();
+}
+
+async function confirmRosterChanges() {
+    if (stagedOps.length === 0) {
+        alert('Chưa có thay đổi nào để xác nhận.');
+        return;
+    }
+
+    if (!confirm(`Xác nhận lưu ${stagedOps.length} thay đổi phân ca vào hệ thống?`)) {
+        return;
+    }
+
     const fd = new FormData();
     fd.append('csrf_token', WORKSHIP_CSRF);
-    fd.append('id', id);
+    fd.append('changes', JSON.stringify(stagedOps));
 
     try {
-        const res = await fetch(`${WORKSHIP_BASE}/?page=shifts&action=deleteAssignmentAjax`, {
+        const res = await fetch(`${WORKSHIP_BASE}/?page=shifts&action=saveWeeklyBatch`, {
             method: 'POST',
             body: fd
         });
         const data = await res.json();
-        if (data.success && cell) {
-            cell.innerHTML = '<div class="roster-empty-hint">Kéo ca vào đây</div>';
-            refreshRosterCounters();
+        if (data.success) {
+            window.location.reload();
         } else {
-            alert(data.message || 'Không thể xóa phân ca.');
+            alert(data.message || 'Không thể lưu thay đổi ca.');
         }
-    } catch (e) {
-        alert('Lỗi kết nối khi xóa phân ca.');
+    } catch (err) {
+        alert('Lỗi kết nối khi lưu thay đổi ca.');
     }
 }
 
-function bindDragEvents() {
-    document.querySelectorAll('[draggable="true"]').forEach(el => {
-        if (el.dataset.dragBound) return;
-        el.dataset.dragBound = '1';
+function bindDraggable(el) {
+    if (el.dataset.dragBound) return;
+    el.dataset.dragBound = '1';
 
-        el.addEventListener('dragstart', function (e) {
-            dragPayload = {
-                type: this.dataset.dragType,
-                shiftId: this.dataset.shiftId,
-                assignId: this.dataset.assignId || null,
-                sourceCell: this.closest('.roster-cell')
-            };
-            this.classList.add('dragging');
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', JSON.stringify({
-                type: dragPayload.type,
-                shiftId: dragPayload.shiftId,
-                assignId: dragPayload.assignId
-            }));
-        });
+    el.addEventListener('dragstart', function (e) {
+        if (!rosterEditMode) {
+            e.preventDefault();
+            return;
+        }
+        dragItem = {
+            dragType: this.dataset.dragType,
+            empId: this.dataset.empId,
+            empName: this.dataset.empName,
+            empCode: this.dataset.empCode || '',
+            assignId: this.dataset.assignId || '',
+            sourceShiftId: this.dataset.shiftId || '',
+            sourceDate: this.dataset.date || '',
+            sourceEl: this
+        };
+        this.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragItem.empId);
+    });
 
-        el.addEventListener('dragend', function () {
-            this.classList.remove('dragging');
-            document.querySelectorAll('.roster-cell.drop-hover').forEach(c => c.classList.remove('drop-hover'));
-        });
+    el.addEventListener('dragend', function () {
+        this.classList.remove('dragging');
+        document.querySelectorAll('.shift-drop-zone.drop-hover').forEach(z => z.classList.remove('drop-hover'));
     });
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    bindDragEvents();
+    document.querySelectorAll('.emp-drag-chip, .emp-assigned-pill').forEach(bindDraggable);
 
-    document.querySelectorAll('.roster-cell').forEach(cell => {
-        cell.addEventListener('dragover', function (e) {
+    document.querySelectorAll('.shift-drop-zone').forEach(zone => {
+        zone.addEventListener('dragover', function (e) {
+            if (!rosterEditMode) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
             this.classList.add('drop-hover');
         });
 
-        cell.addEventListener('dragleave', function () {
+        zone.addEventListener('dragleave', function () {
             this.classList.remove('drop-hover');
         });
 
-        cell.addEventListener('drop', async function (e) {
+        zone.addEventListener('drop', function (e) {
             e.preventDefault();
             this.classList.remove('drop-hover');
-            if (!dragPayload) return;
+            if (!rosterEditMode || !dragItem) return;
 
-            const targetEmpId = this.dataset.empId;
+            const targetShiftId = this.dataset.shiftId;
             const targetDate = this.dataset.date;
-            const fd = new FormData();
-            fd.append('csrf_token', WORKSHIP_CSRF);
+            const empId = dragItem.empId;
 
-            try {
-                if (dragPayload.type === 'palette') {
-                    fd.append('employee_id', targetEmpId);
-                    fd.append('shift_id', dragPayload.shiftId);
-                    fd.append('work_date', targetDate);
-
-                    const res = await fetch(`${WORKSHIP_BASE}/?page=shifts&action=assignAjax`, {
-                        method: 'POST',
-                        body: fd
-                    });
-                    const data = await res.json();
-                    if (data.success && data.assignment) {
-                        this.innerHTML = buildRosterCardHtml(data.assignment);
-                        bindDragEvents();
-                        refreshRosterCounters();
-                    } else {
-                        alert(data.message || 'Không thể phân ca.');
-                    }
-                } else if (dragPayload.type === 'assignment' && dragPayload.assignId) {
-                    if (dragPayload.sourceCell === this) return;
-
-                    fd.append('source_id', dragPayload.assignId);
-                    fd.append('target_employee_id', targetEmpId);
-                    fd.append('target_date', targetDate);
-
-                    const res = await fetch(`${WORKSHIP_BASE}/?page=shifts&action=moveAssignment`, {
-                        method: 'POST',
-                        body: fd
-                    });
-                    const data = await res.json();
-                    if (data.success && data.assignment) {
-                        this.innerHTML = buildRosterCardHtml(data.assignment);
-                        if (dragPayload.sourceCell) {
-                            dragPayload.sourceCell.innerHTML = '<div class="roster-empty-hint">Kéo ca vào đây</div>';
-                        }
-                        bindDragEvents();
-                        refreshRosterCounters();
-                    } else if (!data.unchanged) {
-                        alert(data.message || 'Không thể di chuyển ca.');
-                    }
-                }
-            } catch (err) {
-                alert('Lỗi kết nối khi cập nhật phân ca.');
-            } finally {
-                dragPayload = null;
+            if (dragItem.dragType === 'assigned-emp' &&
+                dragItem.sourceShiftId === targetShiftId &&
+                dragItem.sourceDate === targetDate) {
+                dragItem = null;
+                return;
             }
+
+            // Nếu nhân viên đã có ca khác trong cùng ngày targetDate -> gỡ pill cũ ở ngày đó (vì 1 NV / 1 ngày chỉ 1 ca)
+            document.querySelectorAll(`.shift-drop-zone[data-date="${targetDate}"] .emp-assigned-pill[data-emp-id="${empId}"]`).forEach(oldPill => {
+                oldPill.remove();
+            });
+
+            // Nếu kéo từ 1 ô ca khác ngày -> xóa bản ghi nguồn
+            if (dragItem.dragType === 'assigned-emp') {
+                if (dragItem.sourceDate !== targetDate) {
+                    stagedOps.push({
+                        op: 'delete',
+                        assign_id: dragItem.assignId || 0,
+                        employee_id: empId,
+                        work_date: dragItem.sourceDate
+                    });
+                }
+                if (dragItem.sourceEl && dragItem.sourceEl.parentNode) {
+                    dragItem.sourceEl.remove();
+                }
+            }
+
+            // Thêm pill vào ô đích & ghi nhận staged assign
+            const stack = this.querySelector('.shift-emp-stack');
+            if (stack) {
+                stack.appendChild(createAssignedPill(empId, dragItem.empName, dragItem.empCode, targetShiftId, targetDate, ''));
+            }
+
+            stagedOps.push({
+                op: 'assign',
+                employee_id: empId,
+                shift_id: targetShiftId,
+                work_date: targetDate
+            });
+
+            updatePendingBadge();
+            refreshCoverageBadges();
+            dragItem = null;
         });
     });
 });

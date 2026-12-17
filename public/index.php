@@ -156,6 +156,7 @@ $permissions = [
     'assignAjax' => ['admin', 'hr', 'manager'],
     'moveAssignment' => ['admin', 'hr', 'manager'],
     'deleteAssignmentAjax' => ['admin', 'hr', 'manager'],
+    'saveWeeklyBatch' => ['admin', 'hr', 'manager'],
     'aiAutoAssign' => ['admin', 'hr', 'manager'],
     'myShifts' => ['hr', 'manager', 'employee']
 ],
