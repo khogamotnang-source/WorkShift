@@ -269,7 +269,12 @@ function openUserDetailModal(u) {
         document.getElementById('udResetId').value = u.id;
         document.getElementById('udToggleId').value = u.id;
         document.getElementById('udRoleSelect').value = u.role;
-        document.getElementById('udNewPassword').value = '';
+        const udNewPass = document.getElementById('udNewPassword');
+        udNewPass.value = '';
+        if (udNewPass.type !== 'password') {
+            const toggle = udNewPass.parentElement && udNewPass.parentElement.querySelector('.password-toggle');
+            if (toggle) toggle.click();
+        }
 
         const toggleBtn = document.getElementById('udToggleBtn');
         if (u.status === 'active') {

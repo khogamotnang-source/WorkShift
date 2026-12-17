@@ -14,8 +14,9 @@ $error = $error ?? '';
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+    <?php $cssVersion = file_exists(ROOT_PATH . '/public/assets/css/style.css') ? filemtime(ROOT_PATH . '/public/assets/css/style.css') : '1'; ?>
     <link rel="stylesheet"
-          href="<?= BASE_URL ?>/assets/css/style.css">
+          href="<?= BASE_URL ?>/assets/css/style.css?v=<?= $cssVersion ?>">
 </head>
 
 <body class="login-body">
@@ -78,5 +79,7 @@ $error = $error ?? '';
 
     </div>
 
+<?php $jsVersion = file_exists(ROOT_PATH . '/public/assets/js/app.js') ? filemtime(ROOT_PATH . '/public/assets/js/app.js') : '1'; ?>
+<script src="<?= BASE_URL ?>/assets/js/app.js?v=<?= $jsVersion ?>"></script>
 </body>
 </html>
