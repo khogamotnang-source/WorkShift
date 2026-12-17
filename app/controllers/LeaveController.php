@@ -101,6 +101,12 @@ class LeaveController extends Controller
         if ($result) {
             $statusText = $status === 'approved' ? 'Duyệt' : 'Từ chối';
             $this->logActivity($statusText . ' đơn nghỉ phép', $statusText . ' đơn #' . $id . ' (' . ($request['employee_name'] ?? '') . ').');
+            $this->notifyEmployee(
+                (int)$request['employee_id'],
+                'Đơn nghỉ phép đã được ' . ($status === 'approved' ? 'duyệt' : 'từ chối'),
+                'Đơn nghỉ phép từ ' . date('d/m/Y', strtotime($request['start_date'])) . ' đến ' . date('d/m/Y', strtotime($request['end_date'])) . ' đã được ' . ($status === 'approved' ? 'phê duyệt.' : 'từ chối.'),
+                '/?page=leaves&action=myLeaves'
+            );
         }
 
         $_SESSION[$result ? 'success' : 'error'] = $result
@@ -202,6 +208,13 @@ public function store()
     ]);
 
     if ($result) {
+        $emp = $this->model('Employee')->getById($employeeId);
+        $this->notifyApprovers(
+            'Đơn nghỉ phép mới cần duyệt',
+            ($emp['full_name'] ?? 'Nhân viên') . ' vừa gửi đơn nghỉ phép từ ' . date('d/m/Y', strtotime($startDate)) . ' đến ' . date('d/m/Y', strtotime($endDate)) . '.',
+            '/?page=leaves',
+            $emp['department_id'] ?? null
+        );
         $_SESSION['success'] = 'Gửi đơn nghỉ phép thành công. Vui lòng chờ duyệt.';
         $this->redirect('/?page=leaves&action=myLeaves');
         return;

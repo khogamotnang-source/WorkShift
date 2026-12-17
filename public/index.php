@@ -154,6 +154,11 @@ $permissions = [
 'activity-logs' => [
     'index' => ['admin', 'hr']
 ],
+
+'notifications' => [
+    'read' => ['admin', 'hr', 'manager', 'employee'],
+    'markAllRead' => ['admin', 'hr', 'manager', 'employee']
+],
 ];
 
 // Kiểm tra trang
@@ -253,6 +258,11 @@ switch ($page) {
     case 'activity-logs':
     require_once APP_PATH . '/controllers/ActivityLogController.php';
     $controller = new ActivityLogController();
+    break;
+
+    case 'notifications':
+    require_once APP_PATH . '/controllers/NotificationController.php';
+    $controller = new NotificationController();
     break;
 
     default:
