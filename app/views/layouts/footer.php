@@ -8,6 +8,6 @@
 
     </main>
 
-<script src="http://localhost:8000/assets/js/app.js"></script>
+<script src="<?= BASE_URL ?>/assets/js/app.js"></script>
 </body>
 </html>
