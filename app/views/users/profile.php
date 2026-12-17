@@ -39,6 +39,13 @@ $rInfo = $roleLabels[$user['role'] ?? ''] ?? [($user['role'] ?? 'Người dùng'
     </a>
 </div>
 
+<?php if (!empty($_SESSION['success'])): ?>
+    <div class="alert alert-success"><?= htmlspecialchars($_SESSION['success']); unset($_SESSION['success']); ?></div>
+<?php endif; ?>
+<?php if (!empty($_SESSION['error'])): ?>
+    <div class="alert alert-error"><?= htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?></div>
+<?php endif; ?>
+
 <div class="dashboard-grid" style="margin-bottom: 24px;">
     <!-- THÔNG TIN TÀI KHOẢN -->
     <div class="content-card">
@@ -154,7 +161,7 @@ $rInfo = $roleLabels[$user['role'] ?? ''] ?? [($user['role'] ?? 'Người dùng'
 </div>
 
 <?php if ($emp): ?>
-    <div class="content-card">
+    <div class="content-card" style="margin-bottom: 24px;">
         <div class="section-heading">
             <div>
                 <h3>Hợp đồng hiệu lực &amp; Quỹ phép năm <?= date('Y') ?></h3>
@@ -208,3 +215,76 @@ $rInfo = $roleLabels[$user['role'] ?? ''] ?? [($user['role'] ?? 'Người dùng'
         <?php endif; ?>
     </div>
 <?php endif; ?>
+
+<!-- CẬP NHẬT THÔNG TIN TÀI KHOẢN & CÁ NHÂN -->
+<div class="content-card">
+    <div class="section-heading">
+        <div>
+            <h3>Cập nhật thông tin tài khoản</h3>
+            <p>Chỉnh sửa họ tên, email đăng nhập và thông tin liên hệ cá nhân</p>
+        </div>
+        <i class="fa-solid fa-user-pen"></i>
+    </div>
+
+    <form method="POST" action="<?= BASE_URL ?>/?page=users&action=updateProfile" class="form-grid">
+        <div class="form-group">
+            <label for="pf_full_name">Họ và tên *</label>
+            <input type="text"
+                   id="pf_full_name"
+                   name="full_name"
+                   required
+                   value="<?= htmlspecialchars($user['full_name'] ?? '') ?>">
+        </div>
+
+        <div class="form-group">
+            <label for="pf_email">Email đăng nhập *</label>
+            <input type="email"
+                   id="pf_email"
+                   name="email"
+                   required
+                   value="<?= htmlspecialchars($user['email'] ?? '') ?>">
+        </div>
+
+        <?php if ($emp): ?>
+            <div class="form-group">
+                <label for="pf_phone">Số điện thoại</label>
+                <input type="text"
+                       id="pf_phone"
+                       name="phone"
+                       value="<?= htmlspecialchars($emp['phone'] ?? '') ?>">
+            </div>
+
+            <div class="form-group">
+                <label for="pf_gender">Giới tính</label>
+                <select id="pf_gender" name="gender">
+                    <option value="">Chọn giới tính</option>
+                    <option value="male" <?= ($emp['gender'] ?? '') === 'male' ? 'selected' : '' ?>>Nam</option>
+                    <option value="female" <?= ($emp['gender'] ?? '') === 'female' ? 'selected' : '' ?>>Nữ</option>
+                    <option value="other" <?= ($emp['gender'] ?? '') === 'other' ? 'selected' : '' ?>>Khác</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="pf_dob">Ngày sinh</label>
+                <input type="date"
+                       id="pf_dob"
+                       name="date_of_birth"
+                       value="<?= htmlspecialchars($emp['date_of_birth'] ?? '') ?>">
+            </div>
+
+            <div class="form-group">
+                <label for="pf_address">Địa chỉ thường trú</label>
+                <input type="text"
+                       id="pf_address"
+                       name="address"
+                       value="<?= htmlspecialchars($emp['address'] ?? '') ?>">
+            </div>
+        <?php endif; ?>
+
+        <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-floppy-disk"></i> Lưu cập nhật
+            </button>
+        </div>
+    </form>
+</div>

@@ -323,4 +323,99 @@ class UserController extends Controller
             'annualQuota' => $annualQuota,
         ]);
     }
+
+    // Tự cập nhật thông tin tài khoản & thông tin cá nhân
+    public function updateProfile()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->redirect('/?page=users&action=profile');
+            return;
+        }
+
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            $this->redirect('/?page=login');
+            return;
+        }
+
+        $userModel = $this->getUserModel();
+        $user = $userModel->getById($userId);
+        if (!$user) {
+            http_response_code(404);
+            die('Không tìm thấy tài khoản.');
+        }
+
+        $fullName = trim($_POST['full_name'] ?? '');
+        $email = trim($_POST['email'] ?? '');
+
+        if ($fullName === '' || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $_SESSION['error'] = 'Vui lòng nhập đầy đủ họ tên và địa chỉ email hợp lệ.';
+            $this->redirect('/?page=users&action=profile');
+            return;
+        }
+
+        if ($userModel->emailExists($email, $userId)) {
+            $_SESSION['error'] = 'Email "' . $email . '" đã được sử dụng bởi tài khoản khác.';
+            $this->redirect('/?page=users&action=profile');
+            return;
+        }
+
+        $employeeId = (int)($user['employee_id'] ?? 0);
+        $phone = trim($_POST['phone'] ?? '');
+        $gender = trim($_POST['gender'] ?? '');
+        $dob = trim($_POST['date_of_birth'] ?? '');
+        $address = trim($_POST['address'] ?? '');
+
+        if ($employeeId > 0) {
+            if ($phone !== '' && !preg_match('/^[0-9+\-\s()]{8,20}$/', $phone)) {
+                $_SESSION['error'] = 'Số điện thoại không hợp lệ (8-20 ký tự).';
+                $this->redirect('/?page=users&action=profile');
+                return;
+            }
+            if ($gender !== '' && !in_array($gender, ['male', 'female', 'other'], true)) {
+                $_SESSION['error'] = 'Giới tính không hợp lệ.';
+                $this->redirect('/?page=users&action=profile');
+                return;
+            }
+            if ($dob !== '') {
+                $dt = DateTime::createFromFormat('Y-m-d', $dob);
+                if (!$dt || $dt->format('Y-m-d') !== $dob || $dob > date('Y-m-d')) {
+                    $_SESSION['error'] = 'Ngày sinh không hợp lệ.';
+                    $this->redirect('/?page=users&action=profile');
+                    return;
+                }
+            }
+        }
+
+        $userModel->updateOwnProfile($userId, $fullName, $email);
+        $_SESSION['user_name'] = $fullName;
+        $_SESSION['user_email'] = $email;
+
+        if ($employeeId > 0) {
+            $db = Database::connect();
+            $stmt = $db->prepare("
+                UPDATE employees
+                SET full_name = :full_name,
+                    email = :email,
+                    phone = :phone,
+                    gender = :gender,
+                    date_of_birth = :date_of_birth,
+                    address = :address
+                WHERE id = :id
+            ");
+            $stmt->execute([
+                'full_name' => $fullName,
+                'email' => $email,
+                'phone' => $phone,
+                'gender' => $gender !== '' ? $gender : null,
+                'date_of_birth' => $dob !== '' ? $dob : null,
+                'address' => $address,
+                'id' => $employeeId,
+            ]);
+        }
+
+        $this->logActivity('Cập nhật thông tin tài khoản', 'Tài khoản ' . $email . ' tự cập nhật thông tin cá nhân.');
+        $_SESSION['success'] = 'Đã cập nhật thông tin tài khoản thành công.';
+        $this->redirect('/?page=users&action=profile');
+    }
 }

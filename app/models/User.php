@@ -131,12 +131,20 @@ class User
     // KIỂM TRA EMAIL ĐÃ TỒN TẠI
     // ==============================
 
-    public function emailExists($email)
+    public function emailExists($email, $excludeId = null)
     {
-        $sql = "SELECT id FROM users WHERE email = :email LIMIT 1";
+        $sql = "SELECT id FROM users WHERE email = :email";
+        $params = [':email' => $email];
+
+        if ($excludeId !== null) {
+            $sql .= " AND id <> :exclude_id";
+            $params[':exclude_id'] = (int)$excludeId;
+        }
+
+        $sql .= " LIMIT 1";
 
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([':email' => $email]);
+        $stmt->execute($params);
 
         return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
     }
@@ -229,6 +237,21 @@ class User
         return $stmt->execute([
             ':password' => password_hash($newPassword, PASSWORD_DEFAULT),
             ':id' => $id
+        ]);
+    }
+
+    public function updateOwnProfile($userId, $fullName, $email)
+    {
+        $stmt = $this->db->prepare("
+            UPDATE users
+            SET full_name = :full_name,
+                email = :email
+            WHERE id = :id
+        ");
+        return $stmt->execute([
+            ':full_name' => $fullName,
+            ':email' => $email,
+            ':id' => (int)$userId,
         ]);
     }
 }

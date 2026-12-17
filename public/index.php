@@ -106,7 +106,8 @@ $permissions = [
         'toggleStatus' => ['admin', 'hr'],
         'resetPassword' => ['admin', 'hr'],
         'changePassword' => ['admin', 'hr', 'manager', 'employee'],
-        'profile' => ['admin', 'hr', 'manager', 'employee']
+        'profile' => ['admin', 'hr', 'manager', 'employee'],
+        'updateProfile' => ['admin', 'hr', 'manager', 'employee']
     ],
 'personnel' => [
     'index' => ['admin', 'hr']
