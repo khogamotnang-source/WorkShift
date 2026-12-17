@@ -98,6 +98,11 @@ class LeaveController extends Controller
             $_SESSION['user_id']
         );
 
+        if ($result) {
+            $statusText = $status === 'approved' ? 'Duyệt' : 'Từ chối';
+            $this->logActivity($statusText . ' đơn nghỉ phép', $statusText . ' đơn #' . $id . ' (' . ($request['employee_name'] ?? '') . ').');
+        }
+
         $_SESSION[$result ? 'success' : 'error'] = $result
             ? 'Đã cập nhật đơn nghỉ phép thành công.'
             : 'Không thể cập nhật đơn nghỉ phép.';

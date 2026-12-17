@@ -339,6 +339,8 @@ public function update()
             die('Không thể xác nhận thanh toán. Bảng lương có thể đã được xử lý.');
         }
 
+        $this->logActivity('Xác nhận thanh toán lương', 'Thanh toán bảng lương #' . $id . ' tháng ' . (int)$payroll->payroll_month . '/' . (int)$payroll->payroll_year . '.');
+
         header(
             'Location: ' . BASE_URL .
             '/?page=payrolls&month=' . (int)$payroll->payroll_month .

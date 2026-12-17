@@ -107,6 +107,12 @@ $isManager = ($userRole === 'manager');
                 <span>Báo cáo tiền lương</span>
             </a>
 
+            <a href="<?= BASE_URL ?>/?page=activity-logs"
+               class="<?= $currentPage === 'activity-logs' ? 'active' : '' ?>">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>Nhật ký hoạt động</span>
+            </a>
+
         <?php endif; ?>
 
         <?php if (in_array($userRole, ['hr', 'manager', 'employee'], true)): ?>

@@ -41,6 +41,7 @@ class AuthController extends Controller
             $_SESSION['employee_id'] = $user['employee_id'];
 
             $userModel->updateLastLogin($user['id']);
+            $this->logActivity('Đăng nhập hệ thống', 'Tài khoản ' . $user['email'] . ' đăng nhập thành công.', $user['id']);
 
             header('Location: ' . BASE_URL . '/?page=dashboard');
             exit;
@@ -53,6 +54,9 @@ class AuthController extends Controller
     // Đăng xuất
     public function logout()
     {
+        if (!empty($_SESSION['user_id'])) {
+            $this->logActivity('Đăng xuất', 'Tài khoản ' . ($_SESSION['user_email'] ?? '') . ' đăng xuất.', $_SESSION['user_id']);
+        }
         $_SESSION = [];
 
         if (ini_get('session.use_cookies')) {

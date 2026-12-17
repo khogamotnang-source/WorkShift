@@ -81,4 +81,11 @@ class Controller
 
         return (int)($stmt->fetchColumn() ?: 0);
     }
+
+    // Ghi nhật ký hoạt động hệ thống
+    protected function logActivity($action, $description = '', $userId = null)
+    {
+        require_once APP_PATH . '/models/ActivityLog.php';
+        ActivityLog::record($action, $description, $userId);
+    }
 }
