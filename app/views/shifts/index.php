@@ -4,10 +4,16 @@
         <p>Thiết lập ca làm việc và phân ca cho nhân viên</p>
     </div>
 
-    <a href="<?= BASE_URL ?>/?page=shifts&action=create" class="btn-primary">
-        <i class="fa-solid fa-plus"></i>
-        Thêm ca làm việc
-    </a>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="<?= BASE_URL ?>/?page=shifts&action=weekly" class="btn btn-secondary">
+            <i class="fa-solid fa-calendar-week"></i>
+            Lịch phân ca tuần
+        </a>
+        <a href="<?= BASE_URL ?>/?page=shifts&action=create" class="btn-primary">
+            <i class="fa-solid fa-plus"></i>
+            Thêm ca làm việc
+        </a>
+    </div>
 </div>
 
 <?php if (!empty($_SESSION['error'])): ?>

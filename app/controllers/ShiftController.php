@@ -277,6 +277,11 @@ class ShiftController extends Controller
         );
 
         $_SESSION['success'] = "Đã phân ca {$shift['shift_name']} cho {$employee['full_name']} ({$days} ngày).";
+        $redirectTo = $_POST['redirect_to'] ?? '';
+        if (is_string($redirectTo) && str_starts_with($redirectTo, '/?')) {
+            $this->redirect($redirectTo);
+            return;
+        }
         $this->redirect('/?page=shifts&date=' . urlencode($startDate));
     }
 
@@ -317,7 +322,72 @@ class ShiftController extends Controller
             $_SESSION['success'] = 'Đã xóa phân ca.';
         }
 
+        $redirectTo = $_POST['redirect_to'] ?? '';
+        if (is_string($redirectTo) && str_starts_with($redirectTo, '/?')) {
+            $this->redirect($redirectTo);
+            return;
+        }
         $this->redirect('/?page=shifts');
+    }
+
+    // Lịch phân ca dạng ma trận theo tuần
+    public function weekly()
+    {
+        $role = $_SESSION['user_role'] ?? '';
+        if (!in_array($role, ['admin', 'hr', 'manager'], true)) {
+            http_response_code(403);
+            die('Bạn không có quyền truy cập chức năng này.');
+        }
+
+        $managedDeptId = $this->getManagedDepartmentId();
+        $departmentFilter = $managedDeptId !== null
+            ? $managedDeptId
+            : (int)($_GET['department_id'] ?? 0);
+
+        $weekParam = trim($_GET['week'] ?? date('Y-m-d'));
+        $baseDate = DateTime::createFromFormat('Y-m-d', $weekParam) ?: new DateTime();
+
+        $dayOfWeek = (int)$baseDate->format('N'); // 1 (Mon) .. 7 (Sun)
+        $monday = (clone $baseDate)->modify('-' . ($dayOfWeek - 1) . ' days');
+        $sunday = (clone $monday)->modify('+6 days');
+
+        $weekDates = [];
+        for ($i = 0; $i < 7; $i++) {
+            $d = (clone $monday)->modify("+{$i} days");
+            $weekDates[] = $d->format('Y-m-d');
+        }
+
+        $prevWeek = (clone $monday)->modify('-7 days')->format('Y-m-d');
+        $nextWeek = (clone $monday)->modify('+7 days')->format('Y-m-d');
+
+        $employees = $this->employeeModel->getAll('', false, $departmentFilter > 0 ? $departmentFilter : null);
+        $shifts = $this->shiftModel->getAll(true);
+        $departments = $this->departmentModel->getAll();
+
+        $rawAssignments = $this->shiftModel->getWeeklyAssignments(
+            $monday->format('Y-m-d'),
+            $sunday->format('Y-m-d'),
+            $departmentFilter > 0 ? $departmentFilter : null
+        );
+
+        $assignmentGrid = [];
+        foreach ($rawAssignments as $row) {
+            $assignmentGrid[(int)$row['employee_id']][$row['work_date']] = $row;
+        }
+
+        $this->view('shifts/weekly', [
+            'weekDates' => $weekDates,
+            'monday' => $monday->format('Y-m-d'),
+            'sunday' => $sunday->format('Y-m-d'),
+            'prevWeek' => $prevWeek,
+            'nextWeek' => $nextWeek,
+            'employees' => $employees,
+            'shifts' => $shifts,
+            'departments' => $departments,
+            'departmentFilter' => $departmentFilter,
+            'isManager' => ($managedDeptId !== null),
+            'assignmentGrid' => $assignmentGrid,
+        ]);
     }
 
     // Lịch ca làm việc của chính nhân viên đang đăng nhập

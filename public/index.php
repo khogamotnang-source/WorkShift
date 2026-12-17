@@ -148,6 +148,7 @@ $permissions = [
     'delete' => ['admin', 'hr'],
     'assign' => ['admin', 'hr', 'manager'],
     'deleteAssignment' => ['admin', 'hr', 'manager'],
+    'weekly' => ['admin', 'hr', 'manager'],
     'myShifts' => ['hr', 'manager', 'employee']
 ],
 
