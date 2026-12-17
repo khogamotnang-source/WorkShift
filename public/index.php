@@ -95,7 +95,8 @@ $permissions = [
     'edit' => ['admin', 'hr'],
     'update' => ['admin', 'hr'],
     'delete' => ['admin', 'hr'],
-    'show' => ['admin', 'hr', 'manager']
+    'show' => ['admin', 'hr', 'manager'],
+    'myProfile' => ['hr', 'manager', 'employee']
 ],
 
     'users' => [
@@ -133,7 +134,8 @@ $permissions = [
     'payment' => ['admin', 'hr'],
     'bulkCreate' => ['admin', 'hr'],
     'export' => ['admin', 'hr'],
-    'myPayrolls' => ['hr', 'manager', 'employee']
+    'myPayrolls' => ['hr', 'manager', 'employee'],
+    'payslip' => ['admin', 'hr', 'manager', 'employee']
 ],
 
 'payroll-reports' => [

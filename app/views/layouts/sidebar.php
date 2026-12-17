@@ -109,6 +109,12 @@ $hasSelfService = in_array($userRole, ['hr', 'manager', 'employee'], true);
         <?php if ($hasSelfService): ?>
             <div class="sidebar-label">CỔNG CÁ NHÂN</div>
 
+            <a href="<?= BASE_URL ?>/?page=employees&action=myProfile"
+               class="<?= ($currentPage === 'employees' && $currentAction === 'myProfile') ? 'active' : '' ?>">
+                <i class="fa-solid fa-id-badge"></i>
+                <span>Hồ sơ của tôi</span>
+            </a>
+
             <a href="<?= BASE_URL ?>/?page=shifts&action=myShifts"
                class="<?= ($currentPage === 'shifts' && $currentAction === 'myShifts') ? 'active' : '' ?>">
                 <i class="fa-solid fa-calendar-day"></i>

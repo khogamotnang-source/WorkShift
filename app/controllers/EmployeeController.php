@@ -209,6 +209,38 @@ class EmployeeController extends Controller
         ]);
     }
 
+    // Cổng tự phục vụ: Hồ sơ cá nhân của nhân viên
+    public function myProfile()
+    {
+        $employeeId = (int)($_SESSION['employee_id'] ?? 0);
+        if ($employeeId <= 0) {
+            $_SESSION['error'] = 'Tài khoản của bạn chưa được liên kết với hồ sơ nhân viên.';
+            $this->redirect('/?page=dashboard');
+            return;
+        }
+
+        $employee = $this->employeeModel->getById($employeeId);
+        if (!$employee) {
+            http_response_code(404);
+            die('Không tìm thấy hồ sơ nhân viên.');
+        }
+
+        $payrollModel = $this->model('Payroll');
+        $activeContract = $payrollModel->getActiveContract($employeeId);
+
+        $leaveModel = $this->model('LeaveRequest');
+        $usedLeaveDays = $leaveModel->getUsedLeaveDays($employeeId, (int)date('Y'));
+        $remainingLeaveDays = max(0, LeaveRequest::ANNUAL_LEAVE_QUOTA - $usedLeaveDays);
+
+        $this->view('employees/my-profile', [
+            'employee' => $employee,
+            'activeContract' => $activeContract,
+            'usedLeaveDays' => $usedLeaveDays,
+            'remainingLeaveDays' => $remainingLeaveDays,
+            'annualQuota' => LeaveRequest::ANNUAL_LEAVE_QUOTA,
+        ]);
+    }
+
     // Hiển thị form thêm nhân viên
     public function create()
     {
