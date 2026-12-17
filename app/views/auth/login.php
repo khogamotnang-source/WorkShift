@@ -8,7 +8,7 @@ $error = $error ?? '';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Đăng nhập - WorkShip</title>
+    <title>Đăng nhập - WorkShift</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,7 +25,7 @@ $error = $error ?? '';
         <div class="login-card">
 
             <div class="login-brand">
-                <h1>WorkShip</h1>
+                <h1>WorkShift</h1>
                 <p>HUMAN RESOURCE MANAGEMENT</p>
             </div>
 
@@ -71,7 +71,7 @@ $error = $error ?? '';
             </form>
 
             <div class="login-footer">
-                WorkShip HRM System © 2026
+                WorkShift HRM System © 2026
             </div>
 
         </div>

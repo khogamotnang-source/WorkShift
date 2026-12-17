@@ -11,7 +11,7 @@ $roleLabels = [
 <div class="page-heading">
     <div>
         <h1>Quản lý tài khoản</h1>
-        <p>Quản lý tài khoản và phân quyền người dùng WorkShip. Bấm "Chi tiết" để chỉnh sửa an toàn.</p>
+        <p>Quản lý tài khoản và phân quyền người dùng WorkShift. Bấm "Chi tiết" để chỉnh sửa an toàn.</p>
     </div>
 
     <a href="<?= BASE_URL ?>/?page=users&action=create" class="btn btn-primary">

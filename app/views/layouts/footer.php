@@ -2,7 +2,7 @@
         </div>
 
         <footer class="footer">
-            © <?= date('Y') ?> WorkShip.
+            © <?= date('Y') ?> WorkShift.
             Human Resource Management System.
         </footer>
 

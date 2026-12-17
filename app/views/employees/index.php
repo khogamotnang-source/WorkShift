@@ -15,7 +15,7 @@ $genderLabels = [
 <div class="page-heading">
     <div>
         <h1>Quản lý nhân viên</h1>
-        <p>Danh sách và thông tin nhân viên trong hệ thống WorkShip. Bấm "Chi tiết" để xem hoặc thao tác.</p>
+        <p>Danh sách và thông tin nhân viên trong hệ thống WorkShift. Bấm "Chi tiết" để xem hoặc thao tác.</p>
     </div>
 
     <?php if ($isAdminOrHr): ?>

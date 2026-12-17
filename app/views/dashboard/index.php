@@ -29,7 +29,7 @@ foreach ($departmentStats as $department) {
 <div class="page-heading">
     <div>
         <h1>Dashboard</h1>
-        <p>Chào mừng đến với hệ thống quản lý nhân sự WorkShip.</p>
+        <p>Chào mừng đến với hệ thống quản lý nhân sự WorkShift.</p>
     </div>
 
     <div class="today">
@@ -346,7 +346,7 @@ foreach ($departmentStats as $department) {
 <!-- LỜI CHÀO -->
 <div class="welcome-card">
     <div>
-        <span class="welcome-label">WORKSHIP MANAGEMENT</span>
+        <span class="welcome-label">WORKSHIFT MANAGEMENT</span>
 
         <h2>Quản lý nhân sự thông minh</h2>
 

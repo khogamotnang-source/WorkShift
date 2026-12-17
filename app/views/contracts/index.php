@@ -2,7 +2,7 @@
 <div class="page-heading">
     <div>
         <h1>Quản lý hợp đồng</h1>
-        <p>Danh sách và thông tin hợp đồng lao động trong WorkShip</p>
+        <p>Danh sách và thông tin hợp đồng lao động trong WorkShift</p>
     </div>
 
     <div style="display:flex; gap:10px; flex-wrap:wrap;">

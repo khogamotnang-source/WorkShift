@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <!-- Title -->
-    <title>WorkShip - Human Resource Management</title>
+    <title>WorkShift - Human Resource Management</title>
 
     <!-- Favicon -->
     <link rel="icon"
@@ -42,7 +42,7 @@
                 <button type="button" id="sidebarToggle" class="sidebar-toggle" aria-label="Mở menu">
                     <i class="fa-solid fa-bars"></i>
                 </button>
-                <h2>WorkShip</h2>
+                <h2>WorkShift</h2>
 
                 <?php if (in_array($_SESSION['user_role'] ?? '', ['admin', 'hr', 'manager'], true)): ?>
                     <form method="get" action="<?= BASE_URL ?>/" class="topbar-search">

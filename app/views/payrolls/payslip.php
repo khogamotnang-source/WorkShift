@@ -28,7 +28,7 @@ $backUrl = !empty($isAdminOrHr)
 <div class="content-card payslip-sheet" style="max-width: 820px; margin: 0 auto;">
     <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #e2e8f0; padding-bottom:16px; margin-bottom:20px;">
         <div>
-            <h2 style="margin:0; color:#1e293b;">WORKSHIP HRM</h2>
+            <h2 style="margin:0; color:#1e293b;">WORKSHIFT HRM</h2>
             <p style="margin:4px 0 0; color:#64748b; font-size:13px;">Phiếu Thanh Toán Lương Nhân Viên (Payslip)</p>
         </div>
         <div style="text-align:right;">

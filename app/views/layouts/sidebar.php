@@ -13,7 +13,7 @@ $hasSelfService = in_array($userRole, ['hr', 'manager', 'employee'], true);
 <aside id="appSidebar" class="sidebar">
 
     <div class="brand">
-        WorkShip<span>.</span>
+        WorkShift<span>.</span>
     </div>
 
     <nav class="sidebar-menu">
@@ -182,7 +182,7 @@ $hasSelfService = in_array($userRole, ['hr', 'manager', 'employee'], true);
     </nav>
 
     <div class="sidebar-bottom">
-        <strong>WORKSHIP HRM</strong>
+        <strong>WORKSHIFT HRM</strong>
         <p>Human Resource System</p>
         <small>Version 2.0</small>
     </div>
@@ -193,7 +193,7 @@ $hasSelfService = in_array($userRole, ['hr', 'manager', 'employee'], true);
     var menu = document.querySelector('#appSidebar .sidebar-menu');
     if (!menu) return;
     try {
-        var saved = sessionStorage.getItem('workship_sidebar_scroll');
+        var saved = sessionStorage.getItem('workshift_sidebar_scroll');
         if (saved !== null) {
             menu.scrollTop = parseInt(saved, 10) || 0;
         } else {
