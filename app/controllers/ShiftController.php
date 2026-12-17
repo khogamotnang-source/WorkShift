@@ -269,6 +269,13 @@ class ShiftController extends Controller
             $_SESSION['user_id'] ?? null
         );
 
+        $this->notifyEmployee(
+            $employeeId,
+            'Bạn được phân ca làm việc mới',
+            "Ca {$shift['shift_name']} ({$shift['start_time']} - {$shift['end_time']}) từ " . date('d/m/Y', strtotime($startDate)) . ' đến ' . date('d/m/Y', strtotime($endDate)) . '.',
+            '/?page=shifts&action=myShifts'
+        );
+
         $_SESSION['success'] = "Đã phân ca {$shift['shift_name']} cho {$employee['full_name']} ({$days} ngày).";
         $this->redirect('/?page=shifts&date=' . urlencode($startDate));
     }

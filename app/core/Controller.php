@@ -88,4 +88,18 @@ class Controller
         require_once APP_PATH . '/models/ActivityLog.php';
         ActivityLog::record($action, $description, $userId);
     }
+
+    // Gửi thông báo cho nhân viên theo employee_id
+    protected function notifyEmployee($employeeId, $title, $message, $link = null)
+    {
+        require_once APP_PATH . '/models/Notification.php';
+        Notification::sendToEmployee($employeeId, $title, $message, $link);
+    }
+
+    // Gửi thông báo cho Admin/HR và Trưởng phòng
+    protected function notifyApprovers($title, $message, $link = null, $departmentId = null)
+    {
+        require_once APP_PATH . '/models/Notification.php';
+        Notification::sendToApprovers($title, $message, $link, $departmentId);
+    }
 }

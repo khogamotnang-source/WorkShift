@@ -47,6 +47,70 @@
 
             <div class="topbar-right">
                 <?php
+                $notifItems = [];
+                $unreadCount = 0;
+                if (!empty($_SESSION['user_id'])) {
+                    require_once APP_PATH . '/models/Notification.php';
+                    $notifModel = new Notification();
+                    $notifItems = $notifModel->getByUser((int)$_SESSION['user_id'], 10);
+                    $unreadCount = $notifModel->countUnread((int)$_SESSION['user_id']);
+                }
+                $currentQuery = $_SERVER['QUERY_STRING'] ?? 'page=dashboard';
+                $redirectBack = '/?' . $currentQuery;
+                ?>
+
+                <div class="notif-wrapper" id="notifWrapper">
+                    <button type="button"
+                            class="notif-bell"
+                            id="notifBellBtn"
+                            aria-label="Thông báo"
+                            title="Thông báo">
+                        <i class="fa-regular fa-bell"></i>
+                        <?php if ($unreadCount > 0): ?>
+                            <span class="notif-badge"><?= $unreadCount > 99 ? '99+' : $unreadCount ?></span>
+                        <?php endif; ?>
+                    </button>
+
+                    <div class="notif-dropdown" id="notifDropdown">
+                        <div class="notif-header">
+                            <strong>Thông báo (<?= $unreadCount ?> chưa đọc)</strong>
+                            <?php if ($unreadCount > 0): ?>
+                                <form method="post" action="<?= BASE_URL ?>/?page=notifications&action=markAllRead" style="margin:0;">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="redirect_to" value="<?= htmlspecialchars($redirectBack) ?>">
+                                    <button type="submit" class="notif-mark-all">Đọc tất cả</button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="notif-list">
+                            <?php if (empty($notifItems)): ?>
+                                <div class="notif-empty">
+                                    <i class="fa-regular fa-bell-slash"></i>
+                                    <p>Chưa có thông báo nào.</p>
+                                </div>
+                            <?php else: ?>
+                                <?php foreach ($notifItems as $nf): ?>
+                                    <a href="<?= BASE_URL ?>/?page=notifications&action=read&id=<?= (int)$nf['id'] ?>"
+                                       class="notif-item <?= empty($nf['is_read']) ? 'unread' : '' ?>">
+                                        <div class="notif-item-title">
+                                            <?= htmlspecialchars($nf['title']) ?>
+                                            <?php if (empty($nf['is_read'])): ?>
+                                                <span class="notif-dot"></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="notif-item-msg"><?= htmlspecialchars($nf['message']) ?></div>
+                                        <div class="notif-item-time">
+                                            <?= date('d/m/Y H:i', strtotime($nf['created_at'])) ?>
+                                        </div>
+                                    </a>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <?php
                 $displayName = trim((string)($_SESSION['user_name'] ?? 'Người dùng'));
                 $initial = $displayName !== '' ? mb_strtoupper(mb_substr($displayName, 0, 1, 'UTF-8'), 'UTF-8') : 'W';
                 ?>

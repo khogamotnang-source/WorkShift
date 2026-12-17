@@ -340,6 +340,12 @@ public function update()
         }
 
         $this->logActivity('Xác nhận thanh toán lương', 'Thanh toán bảng lương #' . $id . ' tháng ' . (int)$payroll->payroll_month . '/' . (int)$payroll->payroll_year . '.');
+        $this->notifyEmployee(
+            (int)$payroll->employee_id,
+            'Đã thanh toán lương tháng ' . (int)$payroll->payroll_month . '/' . (int)$payroll->payroll_year,
+            'Phiếu lương tháng ' . (int)$payroll->payroll_month . '/' . (int)$payroll->payroll_year . ' của bạn đã được thanh toán.',
+            '/?page=payrolls&action=myPayrolls'
+        );
 
         header(
             'Location: ' . BASE_URL .
