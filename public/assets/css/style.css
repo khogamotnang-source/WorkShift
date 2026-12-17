@@ -1545,7 +1545,9 @@ body {
     padding: 8px 12px;
     border-radius: 8px;
     border: 1px solid var(--ws-border);
+    background: #ffffff;
     color: var(--ws-text);
+    text-decoration: none;
     font-size: 13px;
     font-weight: 500;
     transition: all 0.2s ease;
