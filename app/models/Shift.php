@@ -289,4 +289,43 @@ class Shift
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+
+    // Lấy dữ liệu phân ca theo tuần (từ startDate đến endDate)
+    public function getWeeklyAssignments($startDate, $endDate, $departmentId = null)
+    {
+        $sql = "
+            SELECT
+                sa.id,
+                sa.employee_id,
+                sa.shift_id,
+                sa.work_date,
+                sa.note,
+                s.shift_code,
+                s.shift_name,
+                s.start_time,
+                s.end_time
+            FROM shift_assignments sa
+            INNER JOIN shifts s ON s.id = sa.shift_id
+            INNER JOIN employees e ON e.id = sa.employee_id
+            WHERE sa.work_date BETWEEN :start_date AND :end_date
+              AND e.employment_status = 'working'
+        ";
+
+        $params = [
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+        ];
+
+        if ($departmentId !== null && (int)$departmentId > 0) {
+            $sql .= " AND e.department_id = :department_id";
+            $params['department_id'] = (int)$departmentId;
+        }
+
+        $sql .= " ORDER BY sa.work_date ASC, s.start_time ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 }
