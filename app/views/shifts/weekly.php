@@ -21,6 +21,9 @@ foreach (($shifts ?? []) as $idx => $sh) {
     </div>
 
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-ai" onclick="openAiScheduleModal()">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> AI Xếp ca ngẫu nhiên
+        </button>
         <a href="<?= BASE_URL ?>/?page=shifts" class="btn btn-secondary">
             <i class="fa-solid fa-sliders"></i> Thiết lập ca
         </a>
@@ -223,7 +226,73 @@ foreach (($shifts ?? []) as $idx => $sh) {
     </div>
 </div>
 
+<!-- MODAL AI XẾP CA NGẪU NHIÊN -->
+<div class="ai-modal-backdrop" id="aiScheduleModal">
+    <div class="ai-modal-box">
+        <div class="ai-modal-header">
+            <div>
+                <h3><i class="fa-solid fa-wand-magic-sparkles"></i> AI Xếp ca ngẫu nhiên thông minh</h3>
+                <p>Tự động cân bằng số ca giữa nhân viên, phân bổ đều các ca và tránh ngày nghỉ phép đã duyệt.</p>
+            </div>
+            <button type="button" class="ai-modal-close" onclick="closeAiScheduleModal()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form method="post" action="<?= BASE_URL ?>/?page=shifts&action=aiAutoAssign" class="ai-modal-body">
+            <input type="hidden" name="week" value="<?= htmlspecialchars($monday) ?>">
+            <input type="hidden" name="department_id" value="<?= (int)$departmentFilter ?>">
+
+            <div class="form-group" style="margin-bottom: 14px;">
+                <label for="days_mode">Phạm vi ngày làm việc</label>
+                <select id="days_mode" name="days_mode">
+                    <option value="mon_fri">Thứ 2 – Thứ 6 (5 ngày)</option>
+                    <option value="mon_sat" selected>Thứ 2 – Thứ 7 (6 ngày)</option>
+                    <option value="all_week">Cả tuần Thứ 2 – Chủ nhật (7 ngày)</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 14px;">
+                <label for="overwrite">Chế độ xử lý ô đã có ca</label>
+                <select id="overwrite" name="overwrite">
+                    <option value="0" selected>Chỉ xếp ngẫu nhiên vào các ô còn trống</option>
+                    <option value="1">Xếp lại ngẫu nhiên toàn bộ tuần (ghi đè ca cũ)</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 18px;">
+                <label>Các ca tham gia xếp lịch</label>
+                <div style="display:flex; flex-direction:column; gap:8px; margin-top:6px;">
+                    <?php foreach (($shifts ?? []) as $sh): ?>
+                        <label style="display:flex; align-items:center; gap:8px; font-weight:500; cursor:pointer;">
+                            <input type="checkbox" name="shift_ids[]" value="<?= (int)$sh['id'] ?>" checked style="width:auto; height:auto;">
+                            <span><?= htmlspecialchars($sh['shift_name']) ?> (<?= substr((string)$sh['start_time'], 0, 5) ?> – <?= substr((string)$sh['end_time'], 0, 5) ?>)</span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="btn btn-secondary" onclick="closeAiScheduleModal()">Hủy</button>
+                <button type="submit" class="btn btn-ai">
+                    <i class="fa-solid fa-bolt"></i> Chạy AI xếp ca ngay
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+function openAiScheduleModal() {
+    const m = document.getElementById('aiScheduleModal');
+    if (m) m.classList.add('open');
+}
+
+function closeAiScheduleModal() {
+    const m = document.getElementById('aiScheduleModal');
+    if (m) m.classList.remove('open');
+}
+
 const WORKSHIP_CSRF = <?= json_encode(csrf_token()) ?>;
 const WORKSHIP_BASE = <?= json_encode(BASE_URL) ?>;
 const SHIFT_THEME_MAP = <?= json_encode($shiftColorMap) ?>;
