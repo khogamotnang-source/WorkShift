@@ -112,7 +112,7 @@ public function create()
 {
     $role = $_SESSION['user_role'] ?? '';
 
-    if (!in_array($role, ['admin', 'hr', 'manager', 'employee'])) {
+    if (!in_array($role, ['hr', 'manager', 'employee'])) {
         die('Bạn không có quyền gửi đơn nghỉ phép.');
     }
 
@@ -139,7 +139,7 @@ public function store()
 {
     $role = $_SESSION['user_role'] ?? '';
 
-    if (!in_array($role, ['employee', 'manager', 'admin', 'hr'])) {
+    if (!in_array($role, ['employee', 'manager', 'hr'])) {
         die('Bạn không có quyền gửi đơn nghỉ phép.');
     }
 
@@ -211,7 +211,7 @@ public function store()
     {
         $role = $_SESSION['user_role'] ?? '';
 
-        if (!in_array($role, ['admin', 'hr', 'manager', 'employee'])) {
+        if (!in_array($role, ['hr', 'manager', 'employee'])) {
             die('Bạn không có quyền truy cập chức năng này.');
         }
 
@@ -239,7 +239,7 @@ public function store()
     {
         $role = $_SESSION['user_role'] ?? '';
 
-        if (!in_array($role, ['admin', 'hr', 'manager', 'employee'])) {
+        if (!in_array($role, ['hr', 'manager', 'employee'])) {
             die('Bạn không có quyền thực hiện chức năng này.');
         }
 

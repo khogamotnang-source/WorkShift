@@ -109,7 +109,7 @@ $isManager = ($userRole === 'manager');
 
         <?php endif; ?>
 
-        <?php if (in_array($userRole, ['admin', 'hr', 'manager', 'employee'], true)): ?>
+        <?php if (in_array($userRole, ['hr', 'manager', 'employee'], true)): ?>
 
             <a href="<?= BASE_URL ?>/?page=shifts&action=myShifts"
                class="<?= ($currentPage === 'shifts' && ($_GET['action'] ?? 'index') === 'myShifts') ? 'active' : '' ?>">
@@ -141,13 +141,13 @@ $isManager = ($userRole === 'manager');
                 <span>Phiếu lương của tôi</span>
             </a>
 
-            <a href="<?= BASE_URL ?>/?page=users&action=changePassword"
-               class="<?= ($currentPage === 'users' && ($_GET['action'] ?? 'index') === 'changePassword') ? 'active' : '' ?>">
-                <i class="fa-solid fa-key"></i>
-                <span>Đổi mật khẩu</span>
-            </a>
-
         <?php endif; ?>
+
+        <a href="<?= BASE_URL ?>/?page=users&action=changePassword"
+           class="<?= ($currentPage === 'users' && ($_GET['action'] ?? 'index') === 'changePassword') ? 'active' : '' ?>">
+            <i class="fa-solid fa-key"></i>
+            <span>Đổi mật khẩu</span>
+        </a>
 
     </nav>
 
