@@ -73,6 +73,12 @@ $isManager = ($userRole === 'manager');
                 <span>Quản lý chấm công</span>
             </a>
 
+            <a href="<?= BASE_URL ?>/?page=attendance-requests"
+               class="<?= ($currentPage === 'attendance-requests' && ($_GET['action'] ?? 'index') !== 'myRequests') ? 'active' : '' ?>">
+                <i class="fa-solid fa-user-clock"></i>
+                <span>Duyệt giải trình & OT</span>
+            </a>
+
             <a href="<?= BASE_URL ?>/?page=shifts"
                class="<?= ($currentPage === 'shifts' && ($_GET['action'] ?? 'index') !== 'myShifts') ? 'active' : '' ?>">
                 <i class="fa-solid fa-business-time"></i>
@@ -139,6 +145,12 @@ $isManager = ($userRole === 'manager');
                class="<?= ($currentPage === 'attendances' && ($_GET['action'] ?? 'index') === 'myAttendance') ? 'active' : '' ?>">
                 <i class="fa-solid fa-fingerprint"></i>
                 <span>Chấm công của tôi</span>
+            </a>
+
+            <a href="<?= BASE_URL ?>/?page=attendance-requests&action=myRequests"
+               class="<?= ($currentPage === 'attendance-requests' && ($_GET['action'] ?? 'index') === 'myRequests') ? 'active' : '' ?>">
+                <i class="fa-solid fa-file-pen"></i>
+                <span>Giải trình & Đăng ký OT</span>
             </a>
 
             <a href="<?= BASE_URL ?>/?page=payrolls&action=myPayrolls"
