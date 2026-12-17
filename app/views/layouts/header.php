@@ -43,6 +43,17 @@
                     <i class="fa-solid fa-bars"></i>
                 </button>
                 <h2>WorkShip</h2>
+
+                <?php if (in_array($_SESSION['user_role'] ?? '', ['admin', 'hr', 'manager'], true)): ?>
+                    <form method="get" action="<?= BASE_URL ?>/" class="topbar-search">
+                        <input type="hidden" name="page" value="employees">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text"
+                               name="keyword"
+                               placeholder="Tìm nhanh nhân viên (tên, mã NV, email)..."
+                               value="<?= htmlspecialchars(($_GET['page'] ?? '') === 'employees' ? ($_GET['keyword'] ?? '') : '') ?>">
+                    </form>
+                <?php endif; ?>
             </div>
 
             <div class="topbar-right">
