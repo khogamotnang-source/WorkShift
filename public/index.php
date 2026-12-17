@@ -150,6 +150,10 @@ $permissions = [
     'deleteAssignment' => ['admin', 'hr', 'manager'],
     'myShifts' => ['hr', 'manager', 'employee']
 ],
+
+'activity-logs' => [
+    'index' => ['admin', 'hr']
+],
 ];
 
 // Kiểm tra trang
@@ -245,6 +249,12 @@ switch ($page) {
     require_once APP_PATH . '/controllers/ShiftController.php';
     $controller = new ShiftController();
     break;
+
+    case 'activity-logs':
+    require_once APP_PATH . '/controllers/ActivityLogController.php';
+    $controller = new ActivityLogController();
+    break;
+
     default:
         http_response_code(404);
         exit('Không tìm thấy trang yêu cầu.');

@@ -160,6 +160,7 @@ class UserController extends Controller
         }
 
         $userModel->updateRole($id, $role);
+        $this->logActivity('Cập nhật vai trò tài khoản', 'Đổi vai trò tài khoản #' . $id . ' (' . $targetUser['email'] . ') thành ' . $role . '.');
         $_SESSION['success'] = 'Đã cập nhật vai trò tài khoản.';
 
         header('Location: ' . BASE_URL . '/?page=users');
@@ -206,6 +207,7 @@ class UserController extends Controller
         }
 
         $userModel->updateStatus($id, $newStatus);
+        $this->logActivity('Thay đổi trạng thái tài khoản', ($newStatus === 'active' ? 'Mở khóa' : 'Khóa') . ' tài khoản ' . $targetUser['email'] . '.');
         $_SESSION['success'] = $newStatus === 'active'
             ? 'Đã mở khóa tài khoản.'
             : 'Đã khóa tài khoản.';
@@ -241,6 +243,7 @@ class UserController extends Controller
         }
 
         $userModel->updatePassword($id, $newPassword);
+        $this->logActivity('Đặt lại mật khẩu', 'Đặt lại mật khẩu cho tài khoản ' . $targetUser['email'] . '.');
         $_SESSION['success'] = 'Đã đặt lại mật khẩu cho tài khoản ' . $targetUser['email'] . '.';
 
         header('Location: ' . BASE_URL . '/?page=users');
