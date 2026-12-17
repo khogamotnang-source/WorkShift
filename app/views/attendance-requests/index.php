@@ -11,7 +11,7 @@ $statusLabels = [
 <div class="page-heading">
     <div>
         <h1>Quản lý giải trình &amp; Tăng ca (OT)</h1>
-        <p>Phê duyệt đơn giải trình quên chấm công và đăng ký làm thêm giờ của nhân viên.</p>
+        <p>Bấm "Chi tiết" từng đơn để xem đầy đủ lý do và thực hiện duyệt hoặc từ chối an toàn.</p>
     </div>
 </div>
 
@@ -56,14 +56,14 @@ $statusLabels = [
 
 <div class="content-card">
     <div class="table-responsive">
-        <table class="data-table" style="width: 100%; table-layout: auto;">
+        <table class="data-table" style="width: 100%;">
             <thead>
                 <tr>
-                    <th style="width: 22%;">Nhân viên</th>
-                    <th style="width: 20%;">Loại đơn &amp; Thời gian</th>
-                    <th style="width: 28%;">Lý do</th>
-                    <th style="width: 14%;">Trạng thái</th>
-                    <th style="width: 16%; text-align: right;">Thao tác</th>
+                    <th>Nhân viên</th>
+                    <th>Loại đơn</th>
+                    <th>Ngày &amp; Giờ</th>
+                    <th>Trạng thái</th>
+                    <th style="text-align: right;">Chi tiết</th>
                 </tr>
             </thead>
             <tbody>
@@ -78,6 +78,25 @@ $statusLabels = [
                         <?php
                         $isOt = ($req['request_type'] === 'overtime');
                         $st = $statusLabels[$req['status']] ?? ['Không rõ', 'badge-info'];
+                        $timeText = $isOt
+                            ? ('+' . number_format((float)$req['overtime_hours'], 1) . ' giờ OT')
+                            : (substr((string)$req['check_in'], 0, 5) . ' – ' . substr((string)$req['check_out'], 0, 5));
+
+                        $detailPayload = [
+                            'id' => (int)$req['id'],
+                            'employee_name' => $req['employee_name'] ?? '',
+                            'employee_code' => $req['employee_code'] ?? '',
+                            'department_name' => $req['department_name'] ?? '—',
+                            'type_label' => $isOt ? 'Đăng ký tăng ca (OT)' : 'Giải trình chấm công',
+                            'is_ot' => $isOt,
+                            'work_date' => date('d/m/Y', strtotime($req['work_date'])),
+                            'time_text' => $timeText,
+                            'reason' => $req['reason'] ?? '',
+                            'status' => $req['status'],
+                            'status_label' => $st[0],
+                            'status_class' => $st[1],
+                            'approver_name' => $req['approver_name'] ?? '',
+                        ];
                         ?>
                         <tr>
                             <td>
@@ -90,52 +109,26 @@ $statusLabels = [
                                 </div>
                             </td>
                             <td>
-                                <div>
-                                    <span class="badge <?= $isOt ? 'badge-info' : 'badge-warning' ?>">
-                                        <?= $isOt ? 'Tăng ca (OT)' : 'Giải trình công' ?>
-                                    </span>
-                                </div>
-                                <div style="font-size: 12px; color: #334155; margin-top: 4px; font-weight: 500;">
-                                    <?= date('d/m/Y', strtotime($req['work_date'])) ?> ·
-                                    <?php if ($isOt): ?>
-                                        <strong>+<?= number_format((float)$req['overtime_hours'], 1) ?> giờ</strong>
-                                    <?php else: ?>
-                                        <?= htmlspecialchars(substr((string)$req['check_in'], 0, 5)) ?>–<?= htmlspecialchars(substr((string)$req['check_out'], 0, 5)) ?>
-                                    <?php endif; ?>
-                                </div>
+                                <span class="badge <?= $isOt ? 'badge-info' : 'badge-warning' ?>">
+                                    <?= $isOt ? 'Tăng ca (OT)' : 'Giải trình công' ?>
+                                </span>
                             </td>
-                            <td style="white-space: normal; word-break: break-word; line-height: 1.45; color: #334155; font-size: 13px;">
-                                <?= htmlspecialchars($req['reason']) ?>
+                            <td style="white-space: nowrap;">
+                                <strong><?= date('d/m/Y', strtotime($req['work_date'])) ?></strong>
+                                <div style="font-size: 12px; color: #475569; margin-top: 2px;">
+                                    <?= htmlspecialchars($timeText) ?>
+                                </div>
                             </td>
                             <td>
                                 <span class="badge <?= $st[1] ?>"><?= $st[0] ?></span>
-                                <?php if (!empty($req['approver_name']) && $req['status'] !== 'pending'): ?>
-                                    <div style="font-size: 11px; color: #64748b; margin-top: 3px;">
-                                        Bởi: <?= htmlspecialchars($req['approver_name']) ?>
-                                    </div>
-                                <?php endif; ?>
                             </td>
                             <td style="text-align: right;">
-                                <?php if ($req['status'] === 'pending'): ?>
-                                    <div style="display:inline-flex; gap:6px; justify-content: flex-end; flex-wrap: wrap;">
-                                        <form method="post" action="<?= BASE_URL ?>/?page=attendance-requests&action=updateStatus" style="margin:0;">
-                                            <input type="hidden" name="id" value="<?= (int)$req['id'] ?>">
-                                            <input type="hidden" name="status" value="approved">
-                                            <button type="submit" class="btn btn-success" style="padding: 6px 10px; font-size: 12px;" title="Duyệt đơn">
-                                                <i class="fa-solid fa-check"></i> Duyệt
-                                            </button>
-                                        </form>
-                                        <form method="post" action="<?= BASE_URL ?>/?page=attendance-requests&action=updateStatus" style="margin:0;">
-                                            <input type="hidden" name="id" value="<?= (int)$req['id'] ?>">
-                                            <input type="hidden" name="status" value="rejected">
-                                            <button type="submit" class="btn btn-danger" style="padding: 6px 10px; font-size: 12px;" title="Từ chối đơn">
-                                                <i class="fa-solid fa-xmark"></i> Từ chối
-                                            </button>
-                                        </form>
-                                    </div>
-                                <?php else: ?>
-                                    <span style="color: #94a3b8; font-size: 12px;">Đã xử lý</span>
-                                <?php endif; ?>
+                                <button type="button"
+                                        class="btn btn-secondary"
+                                        style="padding: 6px 12px; font-size: 12px;"
+                                        onclick='openRequestDetailModal(<?= json_encode($detailPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>)'>
+                                    <i class="fa-regular fa-eye"></i> Chi tiết
+                                </button>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -144,3 +137,112 @@ $statusLabels = [
         </table>
     </div>
 </div>
+
+<!-- MODAL CHI TIẾT & DUYỆT ĐƠN -->
+<div class="ai-modal-backdrop" id="requestDetailModal">
+    <div class="ai-modal-box" style="max-width: 540px;">
+        <div class="ai-modal-header">
+            <div>
+                <h3 id="rdTitle">Chi tiết đơn #</h3>
+                <p id="rdSubtitle" style="margin-top:4px;"></p>
+            </div>
+            <button type="button" class="ai-modal-close" onclick="closeRequestDetailModal()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="ai-modal-body">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; background:#f8fafc; padding:14px; border-radius:10px; margin-bottom:16px; font-size:13px;">
+                <div>
+                    <div style="color:#64748b; font-size:12px;">Nhân viên</div>
+                    <strong id="rdEmployee">—</strong>
+                </div>
+                <div>
+                    <div style="color:#64748b; font-size:12px;">Phòng ban</div>
+                    <strong id="rdDepartment">—</strong>
+                </div>
+                <div>
+                    <div style="color:#64748b; font-size:12px;">Ngày làm việc</div>
+                    <strong id="rdDate">—</strong>
+                </div>
+                <div>
+                    <div style="color:#64748b; font-size:12px;">Chi tiết giờ / OT</div>
+                    <strong id="rdTime">—</strong>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 16px;">
+                <div style="font-size:12px; font-weight:600; color:#475569; margin-bottom:6px;">Lý do chi tiết</div>
+                <div id="rdReason" style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; font-size:13px; color:#0f172a; line-height:1.5; white-space: pre-wrap;"></div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 18px; font-size:13px;">
+                <div>
+                    Trạng thái: <span id="rdStatusBadge" class="badge"></span>
+                </div>
+                <div id="rdApprover" style="color:#64748b; font-size:12px;"></div>
+            </div>
+
+            <div id="rdActionRow" style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid #f1f5f9; padding-top:16px;">
+                <button type="button" class="btn btn-secondary" onclick="closeRequestDetailModal()">Đóng</button>
+
+                <form method="post" action="<?= BASE_URL ?>/?page=attendance-requests&action=updateStatus" style="margin:0;" id="rdRejectForm">
+                    <input type="hidden" name="id" id="rdRejectId" value="">
+                    <input type="hidden" name="status" value="rejected">
+                    <button type="submit" class="btn btn-danger"
+                            onclick="return confirm('Xác nhận TỪ CHỐI đơn này?');">
+                        <i class="fa-solid fa-xmark"></i> Từ chối đơn
+                    </button>
+                </form>
+
+                <form method="post" action="<?= BASE_URL ?>/?page=attendance-requests&action=updateStatus" style="margin:0;" id="rdApproveForm">
+                    <input type="hidden" name="id" id="rdApproveId" value="">
+                    <input type="hidden" name="status" value="approved">
+                    <button type="submit" class="btn btn-success"
+                            onclick="return confirm('Xác nhận DUYỆT đơn này?');">
+                        <i class="fa-solid fa-check"></i> Duyệt đơn
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function openRequestDetailModal(data) {
+    document.getElementById('rdTitle').textContent = 'Chi tiết đơn #' + data.id;
+    document.getElementById('rdSubtitle').textContent = data.type_label;
+    document.getElementById('rdEmployee').textContent = data.employee_name + (data.employee_code ? ' (' + data.employee_code + ')' : '');
+    document.getElementById('rdDepartment').textContent = data.department_name || '—';
+    document.getElementById('rdDate').textContent = data.work_date;
+    document.getElementById('rdTime').textContent = data.time_text;
+    document.getElementById('rdReason').textContent = data.reason || '—';
+
+    const badge = document.getElementById('rdStatusBadge');
+    badge.className = 'badge ' + (data.status_class || 'badge-info');
+    badge.textContent = data.status_label || '';
+
+    const approverEl = document.getElementById('rdApprover');
+    approverEl.textContent = (data.status !== 'pending' && data.approver_name)
+        ? ('Người xử lý: ' + data.approver_name)
+        : '';
+
+    const isPending = (data.status === 'pending');
+    document.getElementById('rdApproveForm').style.display = isPending ? '' : 'none';
+    document.getElementById('rdRejectForm').style.display = isPending ? '' : 'none';
+    document.getElementById('rdApproveId').value = data.id;
+    document.getElementById('rdRejectId').value = data.id;
+
+    document.getElementById('requestDetailModal').classList.add('open');
+}
+
+function closeRequestDetailModal() {
+    document.getElementById('requestDetailModal').classList.remove('open');
+}
+
+document.getElementById('requestDetailModal').addEventListener('click', function (e) {
+    if (e.target === this) {
+        closeRequestDetailModal();
+    }
+});
+</script>
