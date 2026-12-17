@@ -26,6 +26,18 @@ if ($page === 'logout') {
     exit;
 }
 
+// Quên mật khẩu (gửi yêu cầu nội bộ cho Admin/HR)
+if ($page === 'forgot-password') {
+    $authController->forgotPassword();
+    exit;
+}
+
+// Khôi phục mật khẩu Admin bằng mã bảo mật
+if ($page === 'admin-recovery') {
+    $authController->adminRecovery();
+    exit;
+}
+
 // Kiểm tra đăng nhập
 if (!isset($_SESSION['user_id'])) {
     header('Location: ' . BASE_URL . '/?page=login');
