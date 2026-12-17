@@ -74,10 +74,10 @@ $permissions = [
     'leaves' => [
     'index' => ['admin', 'hr', 'manager'],
     'updateStatus' => ['admin', 'hr', 'manager'],
-    'create' => ['admin', 'hr', 'manager', 'employee'],
-    'store' => ['admin', 'hr', 'manager', 'employee'],
-    'myLeaves' => ['admin', 'hr', 'manager', 'employee'],
-    'cancel' => ['admin', 'hr', 'manager', 'employee'],
+    'create' => ['hr', 'manager', 'employee'],
+    'store' => ['hr', 'manager', 'employee'],
+    'myLeaves' => ['hr', 'manager', 'employee'],
+    'cancel' => ['hr', 'manager', 'employee'],
 ],
     'dashboard' => [
         'index' => ['admin', 'hr', 'manager', 'employee']
@@ -128,9 +128,9 @@ $permissions = [
     'edit' => ['admin', 'hr'],
     'update' => ['admin', 'hr'],
     'delete' => ['admin', 'hr'],
-    'myAttendance' => ['admin', 'hr', 'manager', 'employee'],
-    'checkIn' => ['admin', 'hr', 'manager', 'employee'],
-    'checkOut' => ['admin', 'hr', 'manager', 'employee']
+    'myAttendance' => ['hr', 'manager', 'employee'],
+    'checkIn' => ['hr', 'manager', 'employee'],
+    'checkOut' => ['hr', 'manager', 'employee']
 ],
 
 'payrolls' => [
@@ -142,7 +142,7 @@ $permissions = [
     'payment' => ['admin', 'hr'],
     'bulkCreate' => ['admin', 'hr'],
     'export' => ['admin', 'hr'],
-    'myPayrolls' => ['admin', 'hr', 'manager', 'employee']
+    'myPayrolls' => ['hr', 'manager', 'employee']
 ],
 
 'payroll-reports' => [
@@ -159,7 +159,7 @@ $permissions = [
     'delete' => ['admin', 'hr'],
     'assign' => ['admin', 'hr', 'manager'],
     'deleteAssignment' => ['admin', 'hr', 'manager'],
-    'myShifts' => ['admin', 'hr', 'manager', 'employee']
+    'myShifts' => ['hr', 'manager', 'employee']
 ],
 ];
 

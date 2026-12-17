@@ -318,7 +318,7 @@ class ShiftController extends Controller
     {
         $role = $_SESSION['user_role'] ?? '';
 
-        if (!in_array($role, ['admin', 'hr', 'manager', 'employee'], true)) {
+        if (!in_array($role, ['hr', 'manager', 'employee'], true)) {
             http_response_code(403);
             die('Bạn không có quyền truy cập chức năng này.');
         }
