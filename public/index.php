@@ -159,6 +159,14 @@ $permissions = [
     'read' => ['admin', 'hr', 'manager', 'employee'],
     'markAllRead' => ['admin', 'hr', 'manager', 'employee']
 ],
+
+'attendance-requests' => [
+    'index' => ['admin', 'hr', 'manager'],
+    'updateStatus' => ['admin', 'hr', 'manager'],
+    'myRequests' => ['hr', 'manager', 'employee'],
+    'store' => ['hr', 'manager', 'employee'],
+    'cancel' => ['hr', 'manager', 'employee']
+],
 ];
 
 // Kiểm tra trang
@@ -263,6 +271,11 @@ switch ($page) {
     case 'notifications':
     require_once APP_PATH . '/controllers/NotificationController.php';
     $controller = new NotificationController();
+    break;
+
+    case 'attendance-requests':
+    require_once APP_PATH . '/controllers/AttendanceRequestController.php';
+    $controller = new AttendanceRequestController();
     break;
 
     default:
