@@ -371,8 +371,32 @@ class ShiftController extends Controller
         );
 
         $assignmentGrid = [];
+        $dayCounts = array_fill_keys($weekDates, 0);
+        $empStats = [];
+        $totalScheduledHours = 0.0;
+
         foreach ($rawAssignments as $row) {
-            $assignmentGrid[(int)$row['employee_id']][$row['work_date']] = $row;
+            $eId = (int)$row['employee_id'];
+            $wDate = $row['work_date'];
+            $assignmentGrid[$eId][$wDate] = $row;
+
+            if (isset($dayCounts[$wDate])) {
+                $dayCounts[$wDate]++;
+            }
+
+            $inTs = strtotime($wDate . ' ' . $row['start_time']);
+            $outTs = strtotime($wDate . ' ' . $row['end_time']);
+            if ($outTs <= $inTs) {
+                $outTs += 86400;
+            }
+            $hours = round(($outTs - $inTs) / 3600, 1);
+
+            if (!isset($empStats[$eId])) {
+                $empStats[$eId] = ['count' => 0, 'hours' => 0.0];
+            }
+            $empStats[$eId]['count']++;
+            $empStats[$eId]['hours'] += $hours;
+            $totalScheduledHours += $hours;
         }
 
         $this->view('shifts/weekly', [
@@ -387,7 +411,162 @@ class ShiftController extends Controller
             'departmentFilter' => $departmentFilter,
             'isManager' => ($managedDeptId !== null),
             'assignmentGrid' => $assignmentGrid,
+            'dayCounts' => $dayCounts,
+            'empStats' => $empStats,
+            'totalAssignments' => count($rawAssignments),
+            'scheduledEmployeeCount' => count($empStats),
+            'totalScheduledHours' => round($totalScheduledHours, 1),
         ]);
+    }
+
+    // AJAX: Gán ca bằng kéo-thả
+    public function assignAjax()
+    {
+        header('Content-Type: application/json; charset=UTF-8');
+        $role = $_SESSION['user_role'] ?? '';
+        if (!in_array($role, ['admin', 'hr', 'manager'], true) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Không có quyền hoặc phương thức không hợp lệ.']);
+            exit;
+        }
+
+        $employeeId = (int)($_POST['employee_id'] ?? 0);
+        $shiftId = (int)($_POST['shift_id'] ?? 0);
+        $workDate = trim($_POST['work_date'] ?? '');
+
+        $dateObj = DateTime::createFromFormat('Y-m-d', $workDate);
+        if ($employeeId <= 0 || $shiftId <= 0 || !$dateObj || $dateObj->format('Y-m-d') !== $workDate) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Dữ liệu phân ca không hợp lệ.']);
+            exit;
+        }
+
+        $employee = $this->employeeModel->getById($employeeId);
+        if (!$employee || ($employee['employment_status'] ?? '') === 'resigned') {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Nhân viên không tồn tại hoặc đã nghỉ việc.']);
+            exit;
+        }
+
+        $managedDeptId = $this->getManagedDepartmentId();
+        if ($managedDeptId !== null && (int)($employee['department_id'] ?? 0) !== $managedDeptId) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Chỉ được phân ca cho nhân viên phòng ban mình.']);
+            exit;
+        }
+
+        $shift = $this->shiftModel->getById($shiftId);
+        if (!$shift || $shift['status'] !== 'active') {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Ca làm việc không hợp lệ.']);
+            exit;
+        }
+
+        $assignment = $this->shiftModel->upsertSingleAssignment(
+            $employeeId,
+            $shiftId,
+            $workDate,
+            '',
+            $_SESSION['user_id'] ?? null
+        );
+
+        echo json_encode(['success' => true, 'assignment' => $assignment]);
+        exit;
+    }
+
+    // AJAX: Di chuyển ca đã xếp từ ô này sang ô khác bằng kéo-thả
+    public function moveAssignment()
+    {
+        header('Content-Type: application/json; charset=UTF-8');
+        $role = $_SESSION['user_role'] ?? '';
+        if (!in_array($role, ['admin', 'hr', 'manager'], true) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Không có quyền hoặc phương thức không hợp lệ.']);
+            exit;
+        }
+
+        $sourceId = (int)($_POST['source_id'] ?? 0);
+        $targetEmpId = (int)($_POST['target_employee_id'] ?? 0);
+        $targetDate = trim($_POST['target_date'] ?? '');
+
+        $dateObj = DateTime::createFromFormat('Y-m-d', $targetDate);
+        if ($sourceId <= 0 || $targetEmpId <= 0 || !$dateObj || $dateObj->format('Y-m-d') !== $targetDate) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Thông tin di chuyển ca không hợp lệ.']);
+            exit;
+        }
+
+        $source = $this->shiftModel->getAssignmentById($sourceId);
+        if (!$source) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Không tìm thấy ca nguồn.']);
+            exit;
+        }
+
+        $targetEmp = $this->employeeModel->getById($targetEmpId);
+        if (!$targetEmp || ($targetEmp['employment_status'] ?? '') === 'resigned') {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Nhân viên đích không hợp lệ.']);
+            exit;
+        }
+
+        $managedDeptId = $this->getManagedDepartmentId();
+        if ($managedDeptId !== null && (
+            (int)$source['department_id'] !== $managedDeptId ||
+            (int)($targetEmp['department_id'] ?? 0) !== $managedDeptId
+        )) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Chỉ được thao tác trong phòng ban của mình.']);
+            exit;
+        }
+
+        if ((int)$source['employee_id'] === $targetEmpId && $source['work_date'] === $targetDate) {
+            echo json_encode(['success' => true, 'unchanged' => true]);
+            exit;
+        }
+
+        $assignment = $this->shiftModel->upsertSingleAssignment(
+            $targetEmpId,
+            (int)$source['shift_id'],
+            $targetDate,
+            $source['note'] ?? '',
+            $_SESSION['user_id'] ?? null
+        );
+        $this->shiftModel->deleteAssignment($sourceId);
+
+        echo json_encode(['success' => true, 'assignment' => $assignment]);
+        exit;
+    }
+
+    // AJAX: Xóa phân ca
+    public function deleteAssignmentAjax()
+    {
+        header('Content-Type: application/json; charset=UTF-8');
+        $role = $_SESSION['user_role'] ?? '';
+        if (!in_array($role, ['admin', 'hr', 'manager'], true) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Không có quyền hoặc phương thức không hợp lệ.']);
+            exit;
+        }
+
+        $id = (int)($_POST['id'] ?? 0);
+        $existing = $id > 0 ? $this->shiftModel->getAssignmentById($id) : null;
+        if (!$existing) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Không tìm thấy phân ca.']);
+            exit;
+        }
+
+        $managedDeptId = $this->getManagedDepartmentId();
+        if ($managedDeptId !== null && (int)$existing['department_id'] !== $managedDeptId) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Chỉ được xóa ca của nhân viên phòng ban mình.']);
+            exit;
+        }
+
+        $this->shiftModel->deleteAssignment($id);
+        echo json_encode(['success' => true]);
+        exit;
     }
 
     // Lịch ca làm việc của chính nhân viên đang đăng nhập

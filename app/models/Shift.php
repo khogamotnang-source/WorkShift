@@ -328,4 +328,62 @@ class Shift
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+
+    // Lấy thông tin 1 phân ca theo ID (kèm department_id của nhân viên)
+    public function getAssignmentById($id)
+    {
+        $stmt = $this->db->prepare("
+            SELECT sa.*, e.department_id, e.full_name AS employee_name
+            FROM shift_assignments sa
+            INNER JOIN employees e ON e.id = sa.employee_id
+            WHERE sa.id = :id
+            LIMIT 1
+        ");
+        $stmt->execute(['id' => (int)$id]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    // Gán/cập nhật 1 ca cho nhân viên trong 1 ngày và trả về bản ghi đầy đủ
+    public function upsertSingleAssignment($employeeId, $shiftId, $workDate, $note = '', $assignedBy = null)
+    {
+        $stmt = $this->db->prepare("
+            INSERT INTO shift_assignments (employee_id, shift_id, work_date, note, assigned_by)
+            VALUES (:employee_id, :shift_id, :work_date, :note, :assigned_by)
+            ON DUPLICATE KEY UPDATE
+                shift_id = VALUES(shift_id),
+                note = VALUES(note),
+                assigned_by = VALUES(assigned_by)
+        ");
+        $stmt->execute([
+            'employee_id' => (int)$employeeId,
+            'shift_id' => (int)$shiftId,
+            'work_date' => $workDate,
+            'note' => $note ?: null,
+            'assigned_by' => $assignedBy ? (int)$assignedBy : null,
+        ]);
+
+        $fetch = $this->db->prepare("
+            SELECT
+                sa.id,
+                sa.employee_id,
+                sa.shift_id,
+                sa.work_date,
+                sa.note,
+                s.shift_code,
+                s.shift_name,
+                s.start_time,
+                s.end_time
+            FROM shift_assignments sa
+            INNER JOIN shifts s ON s.id = sa.shift_id
+            WHERE sa.employee_id = :employee_id AND sa.work_date = :work_date
+            LIMIT 1
+        ");
+        $fetch->execute([
+            'employee_id' => (int)$employeeId,
+            'work_date' => $workDate,
+        ]);
+
+        return $fetch->fetch(PDO::FETCH_ASSOC);
+    }
 }
