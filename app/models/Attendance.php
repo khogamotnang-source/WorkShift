@@ -187,6 +187,7 @@ public function getMonthlySummary($month, $year, $departmentId = null)
             e.id AS employee_id,
             e.employee_code,
             e.full_name,
+            COALESCE(d.department_name, '—') AS department_name,
             COUNT(
                 CASE WHEN a.status = 'present' THEN 1 END
             ) AS present_days,
@@ -201,8 +202,19 @@ public function getMonthlySummary($month, $year, $departmentId = null)
             ) AS leave_days,
             COUNT(
                 CASE WHEN a.status = 'half_day' THEN 1 END
-            ) AS half_days
+            ) AS half_days,
+            COALESCE(SUM(a.work_minutes), 0) AS total_work_minutes,
+            COALESCE((
+                SELECT SUM(ar.overtime_hours)
+                FROM attendance_requests ar
+                WHERE ar.employee_id = e.id
+                  AND ar.request_type = 'overtime'
+                  AND ar.status = 'approved'
+                  AND MONTH(ar.work_date) = :ot_month
+                  AND YEAR(ar.work_date) = :ot_year
+            ), 0) AS approved_ot_hours
         FROM employees e
+        LEFT JOIN departments d ON d.id = e.department_id
         LEFT JOIN attendances a
             ON a.employee_id = e.id
             AND MONTH(a.attendance_date) = :month
@@ -212,16 +224,18 @@ public function getMonthlySummary($month, $year, $departmentId = null)
 
     $params = [
         'month' => $month,
-        'year' => $year
+        'year' => $year,
+        'ot_month' => $month,
+        'ot_year' => $year,
     ];
 
-    if ($departmentId !== null) {
+    if ($departmentId !== null && (int)$departmentId > 0) {
         $sql .= " AND e.department_id = :department_id";
         $params['department_id'] = (int)$departmentId;
     }
 
     $sql .= "
-        GROUP BY e.id, e.employee_code, e.full_name
+        GROUP BY e.id, e.employee_code, e.full_name, d.department_name
         ORDER BY e.employee_code ASC
     ";
 

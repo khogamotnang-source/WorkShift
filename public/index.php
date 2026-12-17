@@ -112,6 +112,8 @@ $permissions = [
 
 'attendances' => [
     'index' => ['admin', 'hr', 'manager'],
+    'summary' => ['admin', 'hr', 'manager'],
+    'exportSummary' => ['admin', 'hr', 'manager'],
     'create' => ['admin', 'hr'],
     'store' => ['admin', 'hr'],
     'edit' => ['admin', 'hr'],
