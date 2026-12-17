@@ -6,10 +6,16 @@
         <p>Theo dõi thời gian làm việc và tình trạng chấm công của nhân viên</p>
     </div>
 
-    <a href="<?= BASE_URL ?>/?page=attendances&action=create" class="btn-primary">
-        <i class="fa-solid fa-plus"></i>
-        Thêm chấm công
-    </a>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="<?= BASE_URL ?>/?page=attendances&action=summary" class="btn btn-secondary">
+            <i class="fa-solid fa-table"></i>
+            Bảng công tổng hợp tháng
+        </a>
+        <a href="<?= BASE_URL ?>/?page=attendances&action=create" class="btn-primary">
+            <i class="fa-solid fa-plus"></i>
+            Thêm chấm công
+        </a>
+    </div>
 </div>
 
 

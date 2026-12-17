@@ -415,4 +415,103 @@ public function index()
         $this->redirect('/?page=attendances&action=myAttendance');
     }
 
+    // Bảng công tổng hợp tháng
+    public function summary()
+    {
+        $month = (int)($_GET['month'] ?? date('n'));
+        $year = (int)($_GET['year'] ?? date('Y'));
+        if ($month < 1 || $month > 12) {
+            $month = (int)date('n');
+        }
+        if ($year < 2020 || $year > 2100) {
+            $year = (int)date('Y');
+        }
+
+        $managedDeptId = $this->getManagedDepartmentId();
+        $departmentFilter = $managedDeptId !== null
+            ? $managedDeptId
+            : (int)($_GET['department_id'] ?? 0);
+
+        $rows = $this->attendanceModel->getMonthlySummary(
+            $month,
+            $year,
+            $departmentFilter > 0 ? $departmentFilter : null
+        );
+        $departments = $this->departmentModel->getAll();
+
+        $this->view('attendances/summary', [
+            'rows' => $rows,
+            'month' => $month,
+            'year' => $year,
+            'departments' => $departments,
+            'departmentFilter' => $departmentFilter,
+            'isManager' => ($managedDeptId !== null),
+        ]);
+    }
+
+    // Xuất bảng công tổng hợp tháng ra CSV
+    public function exportSummary()
+    {
+        $month = (int)($_GET['month'] ?? date('n'));
+        $year = (int)($_GET['year'] ?? date('Y'));
+        if ($month < 1 || $month > 12) {
+            $month = (int)date('n');
+        }
+        if ($year < 2020 || $year > 2100) {
+            $year = (int)date('Y');
+        }
+
+        $managedDeptId = $this->getManagedDepartmentId();
+        $departmentFilter = $managedDeptId !== null
+            ? $managedDeptId
+            : (int)($_GET['department_id'] ?? 0);
+
+        $rows = $this->attendanceModel->getMonthlySummary(
+            $month,
+            $year,
+            $departmentFilter > 0 ? $departmentFilter : null
+        );
+
+        $filename = sprintf('bang-cong-thang-%02d-%d.csv', $month, $year);
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, [
+            'Mã NV',
+            'Họ và tên',
+            'Phòng ban',
+            'Đúng giờ',
+            'Đi muộn',
+            'Nửa ngày',
+            'Nghỉ phép',
+            'Vắng mặt',
+            'Tổng công quy đổi',
+            'Tổng giờ làm',
+            'Giờ OT đã duyệt',
+        ]);
+
+        foreach ($rows as $r) {
+            $stdDays = (int)$r->present_days + (int)$r->late_days + ((int)$r->half_days * 0.5);
+            $workHours = round(((int)$r->total_work_minutes) / 60, 1);
+            fputcsv($out, [
+                $r->employee_code,
+                $r->full_name,
+                $r->department_name,
+                (int)$r->present_days,
+                (int)$r->late_days,
+                (int)$r->half_days,
+                (int)$r->leave_days,
+                (int)$r->absent_days,
+                $stdDays,
+                $workHours,
+                (float)$r->approved_ot_hours,
+            ]);
+        }
+
+        fclose($out);
+        exit;
+    }
+
 }
