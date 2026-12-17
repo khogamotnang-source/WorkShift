@@ -167,6 +167,12 @@ $hasSelfService = in_array($userRole, ['hr', 'manager', 'employee'], true);
             </a>
         <?php endif; ?>
 
+        <a href="<?= BASE_URL ?>/?page=users&action=profile"
+           class="<?= ($currentPage === 'users' && $currentAction === 'profile') ? 'active' : '' ?>">
+            <i class="fa-solid fa-circle-user"></i>
+            <span>Thông tin tài khoản</span>
+        </a>
+
         <a href="<?= BASE_URL ?>/?page=users&action=changePassword"
            class="<?= ($currentPage === 'users' && $currentAction === 'changePassword') ? 'active' : '' ?>">
             <i class="fa-solid fa-key"></i>
