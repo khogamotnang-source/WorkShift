@@ -56,20 +56,3 @@ if (!function_exists('csrf_field')) {
             . '">';
     }
 }
-
-// Khởi tạo và hỗ trợ CSRF token
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-
-function csrf_token()
-{
-    return $_SESSION['csrf_token'] ?? '';
-}
-
-function csrf_field()
-{
-    return '<input type="hidden" name="csrf_token" value="'
-        . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')
-        . '">';
-}

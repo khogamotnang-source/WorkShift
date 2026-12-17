@@ -49,15 +49,6 @@ class Controller
             );
         }
 
-        // Tự động gắn CSRF token vào mọi form POST
-        if (function_exists('csrf_field')) {
-            $content = preg_replace(
-                '/(<form\b[^>]*\bmethod\s*=\s*["\']?post["\']?[^>]*>)/i',
-                '$1' . "\n" . csrf_field(),
-                $content
-            );
-        }
-
         require APP_PATH . '/views/layouts/header.php';
 
         echo $content;
