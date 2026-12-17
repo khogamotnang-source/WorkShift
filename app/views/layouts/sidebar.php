@@ -7,7 +7,9 @@ $isAdminOrHr = in_array($userRole, ['admin', 'hr'], true);
 $isManager = ($userRole === 'manager');
 ?>
 
-<aside class="sidebar">
+<div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+<aside id="appSidebar" class="sidebar">
 
     <div class="brand">
         WorkShip<span>.</span>
