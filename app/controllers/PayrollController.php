@@ -432,4 +432,34 @@ public function update()
             'payrolls' => $payrolls
         ]);
     }
+
+    // Xem và in phiếu lương chi tiết
+    public function payslip()
+    {
+        $id = (int)($_GET['id'] ?? 0);
+        if ($id <= 0) {
+            http_response_code(404);
+            die('Không tìm thấy phiếu lương.');
+        }
+
+        $payroll = $this->payrollModel->getById($id);
+        if (!$payroll) {
+            http_response_code(404);
+            die('Không tìm thấy phiếu lương.');
+        }
+
+        $role = $_SESSION['user_role'] ?? '';
+        $isAdminOrHr = in_array($role, ['admin', 'hr'], true);
+        $myEmpId = (int)($_SESSION['employee_id'] ?? 0);
+
+        if (!$isAdminOrHr && (int)$payroll->employee_id !== $myEmpId) {
+            http_response_code(403);
+            die('Bạn không có quyền xem phiếu lương này.');
+        }
+
+        $this->view('payrolls/payslip', [
+            'payroll' => $payroll,
+            'isAdminOrHr' => $isAdminOrHr,
+        ]);
+    }
 }

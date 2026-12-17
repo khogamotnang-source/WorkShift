@@ -27,6 +27,7 @@ $formatMoney = function ($amount) {
                     <th>Khấu trừ</th>
                     <th>Thực nhận</th>
                     <th>Trạng thái</th>
+                    <th>Phiếu lương</th>
                 </tr>
             </thead>
             <tbody>
@@ -52,11 +53,18 @@ $formatMoney = function ($amount) {
                                     <span class="status-badge status-warning">Chưa thanh toán</span>
                                 <?php endif; ?>
                             </td>
+                            <td>
+                                <a href="<?= BASE_URL ?>/?page=payrolls&action=payslip&id=<?= (int)$payroll->id ?>"
+                                   class="btn btn-secondary"
+                                   style="padding: 5px 10px; font-size: 12px;">
+                                    <i class="fa-solid fa-print"></i> Xem / In
+                                </a>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="11" style="text-align:center; padding:24px;">
+                        <td colspan="12" style="text-align:center; padding:24px;">
                             Bạn chưa có phiếu lương nào.
                         </td>
                     </tr>
