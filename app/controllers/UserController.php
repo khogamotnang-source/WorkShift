@@ -281,4 +281,46 @@ class UserController extends Controller
             'success' => $success
         ]);
     }
+
+    // Trang thông tin tài khoản và hồ sơ cá nhân cho mọi vai trò
+    public function profile()
+    {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            $this->redirect('/?page=login');
+            return;
+        }
+
+        $userModel = $this->getUserModel();
+        $user = $userModel->getById($userId);
+        if (!$user) {
+            http_response_code(404);
+            die('Không tìm thấy thông tin tài khoản.');
+        }
+
+        $employee = null;
+        $activeContract = null;
+        $usedLeaveDays = 0;
+        $remainingLeaveDays = 0;
+        $annualQuota = 12;
+
+        $employeeId = (int)($user['employee_id'] ?? 0);
+        if ($employeeId > 0) {
+            $employee = $this->model('Employee')->getById($employeeId);
+            $activeContract = $this->model('Payroll')->getActiveContract($employeeId);
+            $leaveModel = $this->model('LeaveRequest');
+            $annualQuota = LeaveRequest::ANNUAL_LEAVE_QUOTA;
+            $usedLeaveDays = $leaveModel->getUsedLeaveDays($employeeId, (int)date('Y'));
+            $remainingLeaveDays = max(0, $annualQuota - $usedLeaveDays);
+        }
+
+        $this->view('users/profile', [
+            'user' => $user,
+            'employee' => $employee,
+            'activeContract' => $activeContract,
+            'usedLeaveDays' => $usedLeaveDays,
+            'remainingLeaveDays' => $remainingLeaveDays,
+            'annualQuota' => $annualQuota,
+        ]);
+    }
 }

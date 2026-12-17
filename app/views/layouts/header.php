@@ -125,30 +125,34 @@
                 $displayName = trim((string)($_SESSION['user_name'] ?? 'Người dùng'));
                 $initial = $displayName !== '' ? mb_strtoupper(mb_substr($displayName, 0, 1, 'UTF-8'), 'UTF-8') : 'W';
                 ?>
-                <div class="user-avatar"><?= htmlspecialchars($initial) ?></div>
+                <a href="<?= BASE_URL ?>/?page=users&action=profile"
+                   title="Xem thông tin tài khoản"
+                   style="display:flex; align-items:center; gap:10px; text-decoration:none; color:inherit;">
+                    <div class="user-avatar"><?= htmlspecialchars($initial) ?></div>
 
-                <div class="user-info">
-                    <strong>
-                        <?= htmlspecialchars($displayName) ?>
-                    </strong>
+                    <div class="user-info">
+                        <strong>
+                            <?= htmlspecialchars($displayName) ?>
+                        </strong>
 
-                    <span>
-                        <?php
-                        $roleLabels = [
-                            'admin' => 'Administrator',
-                            'hr' => 'Nhân sự',
-                            'manager' => 'Quản lý',
-                            'employee' => 'Nhân viên'
-                        ];
+                        <span>
+                            <?php
+                            $roleLabels = [
+                                'admin' => 'Administrator',
+                                'hr' => 'Nhân sự',
+                                'manager' => 'Quản lý',
+                                'employee' => 'Nhân viên'
+                            ];
 
-                        $role = $_SESSION['user_role'] ?? '';
+                            $role = $_SESSION['user_role'] ?? '';
 
-                        echo htmlspecialchars(
-                            $roleLabels[$role] ?? 'Người dùng'
-                        );
-                        ?>
-                    </span>
-                </div>
+                            echo htmlspecialchars(
+                                $roleLabels[$role] ?? 'Người dùng'
+                            );
+                            ?>
+                        </span>
+                    </div>
+                </a>
 
                 <a href="<?= BASE_URL ?>/?page=logout"
                    class="logout-link">
