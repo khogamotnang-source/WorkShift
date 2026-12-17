@@ -123,33 +123,95 @@ foreach ($departmentStats as $department) {
     <div class="content-card">
         <div class="section-heading">
             <div>
-                <h3>Đơn nghỉ phép</h3>
-                <p>Đơn đang chờ xử lý</p>
+                <h3>Đơn từ chờ duyệt</h3>
+                <p>Nghỉ phép &amp; Giải trình / Tăng ca (OT)</p>
             </div>
             <i class="fa-solid fa-envelope-open-text"></i>
         </div>
 
-        <div class="leave-summary">
-            <strong><?= number_format($pendingLeaves) ?></strong>
-            <span>Đơn chờ duyệt</span>
+        <div class="dashboard-mini-stats" style="margin-bottom: 12px;">
+            <div>
+                <span class="mini-label">Đơn nghỉ phép</span>
+                <strong><?= number_format($pendingLeaves) ?></strong>
+            </div>
+            <div>
+                <span class="mini-label">Giải trình &amp; OT</span>
+                <strong><?= number_format((int)($pendingAttendanceRequests ?? 0)) ?></strong>
+            </div>
         </div>
 
-        <?php if (in_array($_SESSION['user_role'] ?? '', ['admin', 'hr'], true)): ?>
-            <a href="<?= BASE_URL ?>/?page=leaves"
-               class="dashboard-link">
-                Xem danh sách đơn nghỉ phép
-                <i class="fa-solid fa-arrow-right"></i>
-            </a>
-        <?php elseif (($_SESSION['user_role'] ?? '') === 'employee'): ?>
-            <a href="<?= BASE_URL ?>/?page=leaves&action=create"
-               class="dashboard-link">
-                Gửi đơn nghỉ phép
-                <i class="fa-solid fa-arrow-right"></i>
+        <?php if (in_array($_SESSION['user_role'] ?? '', ['admin', 'hr', 'manager'], true)): ?>
+            <div style="display:flex; gap:14px; flex-wrap:wrap;">
+                <a href="<?= BASE_URL ?>/?page=leaves" class="dashboard-link">
+                    Duyệt nghỉ phép <i class="fa-solid fa-arrow-right"></i>
+                </a>
+                <a href="<?= BASE_URL ?>/?page=attendance-requests" class="dashboard-link">
+                    Duyệt giải trình &amp; OT <i class="fa-solid fa-arrow-right"></i>
+                </a>
+            </div>
+        <?php else: ?>
+            <a href="<?= BASE_URL ?>/?page=leaves&action=create" class="dashboard-link">
+                Gửi đơn nghỉ phép <i class="fa-solid fa-arrow-right"></i>
             </a>
         <?php endif; ?>
     </div>
 
 </div>
+
+<?php if (($_SESSION['user_role'] ?? '') !== 'admin' && !empty($_SESSION['employee_id'])): ?>
+    <div class="content-card" style="margin-bottom: 24px;">
+        <div class="section-heading">
+            <div>
+                <h3>Chấm công nhanh &amp; Ca làm việc hôm nay</h3>
+                <p>
+                    <?php if (!empty($todayShift)): ?>
+                        Ca hôm nay: <strong><?= htmlspecialchars($todayShift['shift_name']) ?></strong>
+                        (<?= substr((string)$todayShift['start_time'], 0, 5) ?> - <?= substr((string)$todayShift['end_time'], 0, 5) ?>)
+                    <?php else: ?>
+                        Hôm nay bạn chưa được phân ca cố định
+                    <?php endif; ?>
+                    <?php if ($remainingLeaveDays !== null): ?>
+                        · Phép năm còn lại: <strong style="color:#16a34a;"><?= number_format((float)$remainingLeaveDays, 1) ?> ngày</strong>
+                    <?php endif; ?>
+                </p>
+            </div>
+            <i class="fa-solid fa-fingerprint"></i>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;">
+            <div style="display:flex; gap:20px; flex-wrap:wrap; font-size:14px;">
+                <div>
+                    <span style="color:#64748b;">Giờ vào:</span>
+                    <strong><?= !empty($todayAttendance['check_in']) ? substr((string)$todayAttendance['check_in'], 0, 5) : '—' ?></strong>
+                </div>
+                <div>
+                    <span style="color:#64748b;">Giờ ra:</span>
+                    <strong><?= !empty($todayAttendance['check_out']) ? substr((string)$todayAttendance['check_out'], 0, 5) : '—' ?></strong>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <?php if (empty($todayAttendance) || empty($todayAttendance['check_in'])): ?>
+                    <form method="post" action="<?= BASE_URL ?>/?page=attendances&action=checkIn" style="margin:0;">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fa-solid fa-right-to-bracket"></i> Check-in ngay
+                        </button>
+                    </form>
+                <?php elseif (empty($todayAttendance['check_out'])): ?>
+                    <form method="post" action="<?= BASE_URL ?>/?page=attendances&action=checkOut" style="margin:0;">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fa-solid fa-right-from-bracket"></i> Check-out ngay
+                        </button>
+                    </form>
+                <?php else: ?>
+                    <span class="badge badge-success" style="padding: 8px 14px; font-size: 13px;">
+                        <i class="fa-solid fa-check"></i> Đã hoàn thành chấm công hôm nay
+                    </span>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 
 <!-- BIỂU ĐỒ VÀ TIỀN LƯƠNG -->
 <div class="dashboard-grid dashboard-grid-large">
@@ -243,6 +305,43 @@ foreach ($departmentStats as $department) {
     <?php endif; ?>
 
 </div>
+
+<?php if ($isAdminOrHr && !empty($recentLogs)): ?>
+    <div class="content-card" style="margin-top: 24px; margin-bottom: 24px;">
+        <div class="section-heading">
+            <div>
+                <h3>Hoạt động hệ thống gần đây</h3>
+                <p>Nhật ký thao tác mới nhất</p>
+            </div>
+            <a href="<?= BASE_URL ?>/?page=activity-logs" class="dashboard-link" style="margin:0;">
+                Xem tất cả <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Người thực hiện</th>
+                        <th>Hành động</th>
+                        <th>Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($recentLogs as $log): ?>
+                        <tr>
+                            <td style="white-space: nowrap;"><?= date('d/m H:i', strtotime($log['created_at'])) ?></td>
+                            <td><strong><?= htmlspecialchars($log['full_name'] ?? 'Hệ thống') ?></strong></td>
+                            <td><?= htmlspecialchars($log['action']) ?></td>
+                            <td><?= htmlspecialchars($log['description'] ?? '') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+<?php endif; ?>
 
 <!-- LỜI CHÀO -->
 <div class="welcome-card">
