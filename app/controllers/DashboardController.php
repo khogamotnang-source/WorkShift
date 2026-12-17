@@ -46,8 +46,9 @@ class DashboardController extends Controller
             WHERE attendance_date = CURDATE()
         ")->fetch(PDO::FETCH_ASSOC);
 
-        // 6. Số đơn nghỉ phép đang chờ duyệt (toàn công ty với Admin/HR, cá nhân với nhân viên)
+        // 6. Số đơn nghỉ phép đang chờ duyệt (toàn công ty với Admin/HR, phòng ban với Manager, cá nhân với nhân viên)
         $pendingLeaves = 0;
+        $managedDeptId = $this->getManagedDepartmentId();
 
         if ($isAdminOrHr) {
             $pendingLeaves = $db->query("
@@ -55,6 +56,16 @@ class DashboardController extends Controller
                 FROM leave_requests
                 WHERE status = 'pending'
             ")->fetchColumn();
+        } elseif ($managedDeptId !== null) {
+            $stmt = $db->prepare("
+                SELECT COUNT(*)
+                FROM leave_requests lr
+                INNER JOIN employees e ON e.id = lr.employee_id
+                WHERE lr.status = 'pending'
+                  AND e.department_id = :dept_id
+            ");
+            $stmt->execute(['dept_id' => $managedDeptId]);
+            $pendingLeaves = $stmt->fetchColumn();
         } elseif ($employeeId > 0) {
             $stmt = $db->prepare("
                 SELECT COUNT(*)
@@ -138,6 +149,35 @@ class DashboardController extends Controller
             $myAttendanceDays = (int)$stmt->fetchColumn();
         }
 
+        // 11. Đơn giải trình & tăng ca (OT) chờ duyệt
+        $attendanceRequestModel = $this->model('AttendanceRequest');
+        $pendingAttendanceRequests = 0;
+        if ($isAdminOrHr) {
+            $pendingAttendanceRequests = $attendanceRequestModel->countPending(null);
+        } elseif ($managedDeptId !== null) {
+            $pendingAttendanceRequests = $attendanceRequestModel->countPending($managedDeptId);
+        } elseif ($employeeId > 0) {
+            $stmt = $db->prepare("SELECT COUNT(*) FROM attendance_requests WHERE employee_id = :eid AND status = 'pending'");
+            $stmt->execute(['eid' => $employeeId]);
+            $pendingAttendanceRequests = (int)$stmt->fetchColumn();
+        }
+
+        // 12. Thông tin tự phục vụ hôm nay (cho HR, Manager, Employee)
+        $todayAttendance = null;
+        $todayShift = null;
+        $remainingLeaveDays = null;
+        if ($role !== 'admin' && $employeeId > 0) {
+            $todayStr = date('Y-m-d');
+            $todayAttendance = $this->model('Attendance')->getTodayRecord($employeeId, $todayStr);
+            $todayShift = $this->model('Shift')->getAssignedShiftForEmployee($employeeId, $todayStr);
+            $leaveModel = $this->model('LeaveRequest');
+            $usedDays = $leaveModel->getUsedLeaveDays($employeeId, $year);
+            $remainingLeaveDays = max(0, LeaveRequest::ANNUAL_LEAVE_QUOTA - $usedDays);
+        }
+
+        // 13. Hoạt động gần đây (cho Admin/HR)
+        $recentLogs = $isAdminOrHr ? $this->model('ActivityLog')->getRecentLogs(5) : [];
+
         $this->view('dashboard/index', [
             'isAdminOrHr' => $isAdminOrHr,
             'totalEmployees' => $totalEmployees,
@@ -146,10 +186,15 @@ class DashboardController extends Controller
             'totalAttendance' => $totalAttendance,
             'attendanceStats' => $attendanceStats,
             'pendingLeaves' => $pendingLeaves,
+            'pendingAttendanceRequests' => $pendingAttendanceRequests,
             'payrollStats' => $payrollStats,
             'departmentStats' => $departmentStats,
             'contractStats' => $contractStats,
-            'myAttendanceDays' => $myAttendanceDays
+            'myAttendanceDays' => $myAttendanceDays,
+            'todayAttendance' => $todayAttendance,
+            'todayShift' => $todayShift,
+            'remainingLeaveDays' => $remainingLeaveDays,
+            'recentLogs' => $recentLogs,
         ]);
     }
 }
