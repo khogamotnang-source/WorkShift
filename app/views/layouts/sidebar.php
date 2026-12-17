@@ -182,3 +182,20 @@ $hasSelfService = in_array($userRole, ['hr', 'manager', 'employee'], true);
     </div>
 
 </aside>
+<script>
+(function () {
+    var menu = document.querySelector('#appSidebar .sidebar-menu');
+    if (!menu) return;
+    try {
+        var saved = sessionStorage.getItem('workship_sidebar_scroll');
+        if (saved !== null) {
+            menu.scrollTop = parseInt(saved, 10) || 0;
+        } else {
+            var activeLink = menu.querySelector('a.active');
+            if (activeLink && activeLink.offsetTop > menu.clientHeight - 60) {
+                menu.scrollTop = activeLink.offsetTop - Math.floor(menu.clientHeight / 2);
+            }
+        }
+    } catch (e) {}
+})();
+</script>

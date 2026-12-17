@@ -33,4 +33,19 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    const sidebarMenu = document.querySelector('#appSidebar .sidebar-menu');
+    if (sidebarMenu) {
+        const saveScroll = function () {
+            try {
+                sessionStorage.setItem('workship_sidebar_scroll', String(sidebarMenu.scrollTop));
+            } catch (e) {}
+        };
+
+        sidebarMenu.addEventListener('scroll', saveScroll, { passive: true });
+        sidebarMenu.querySelectorAll('a').forEach(function (link) {
+            link.addEventListener('click', saveScroll);
+        });
+        window.addEventListener('beforeunload', saveScroll);
+    }
 });
