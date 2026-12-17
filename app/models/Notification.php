@@ -79,6 +79,35 @@ class Notification
         }
     }
 
+    /**
+     * Gửi thông báo đến tất cả tài khoản đang hoạt động thuộc danh sách vai trò.
+     */
+    public static function sendToRoles(array $roles, $title, $message, $link = null)
+    {
+        try {
+            $roles = array_values(array_filter($roles, 'is_string'));
+            if (empty($roles)) {
+                return false;
+            }
+
+            $db = Database::connect();
+            $placeholders = implode(', ', array_fill(0, count($roles), '?'));
+            $stmt = $db->prepare("
+                SELECT id FROM users
+                WHERE status = 'active' AND role IN ($placeholders)
+            ");
+            $stmt->execute($roles);
+            $userIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+            foreach ($userIds as $uid) {
+                self::send((int)$uid, $title, $message, $link);
+            }
+            return true;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
     public function getByUser($userId, $limit = 12)
     {
         $db = Database::connect();

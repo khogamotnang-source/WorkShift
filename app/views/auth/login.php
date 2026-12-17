@@ -69,6 +69,11 @@ $error = $error ?? '';
                     ĐĂNG NHẬP
                 </button>
 
+                <div class="login-links">
+                    <a href="<?= BASE_URL ?>/?page=forgot-password">Quên mật khẩu?</a>
+                    <a href="<?= BASE_URL ?>/?page=admin-recovery">Khôi phục Admin</a>
+                </div>
+
             </form>
 
             <div class="login-footer">

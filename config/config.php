@@ -25,6 +25,9 @@ define('DB_NAME', 'workshift');
 define('DB_USER', 'root');
 define('DB_PASS', '');
 
+// Mã khôi phục dành riêng cho tài khoản Admin (nên đổi khi triển khai thực tế)
+define('ADMIN_RECOVERY_KEY', 'WS-ADMIN-2026-RECOVERY');
+
 // ===================================
 // SYSTEM CONFIGURATION
 // ===================================
@@ -54,5 +57,15 @@ if (!function_exists('csrf_field')) {
         return '<input type="hidden" name="csrf_token" value="'
             . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')
             . '">';
+    }
+}
+
+if (!function_exists('verify_csrf_token')) {
+    function verify_csrf_token($token)
+    {
+        $sessionToken = $_SESSION['csrf_token'] ?? '';
+        return $sessionToken !== ''
+            && is_string($token)
+            && hash_equals($sessionToken, $token);
     }
 }
