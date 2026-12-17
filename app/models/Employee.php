@@ -142,6 +142,37 @@ class Employee
         return $stmt->execute($data);
     }
 
+    public function getLastInsertId()
+    {
+        return (int)$this->db->lastInsertId();
+    }
+
+    // Tự động sinh mã nhân viên tiếp theo dạng WS0001, WS0024...
+    public function generateNextEmployeeCode()
+    {
+        $stmt = $this->db->query("
+            SELECT employee_code
+            FROM employees
+            WHERE employee_code REGEXP '^WS[0-9]+$'
+        ");
+        $codes = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+        $maxNum = 0;
+        foreach ($codes as $code) {
+            $num = (int)substr($code, 2);
+            if ($num > $maxNum) {
+                $maxNum = $num;
+            }
+        }
+
+        do {
+            $maxNum++;
+            $candidate = 'WS' . str_pad((string)$maxNum, 4, '0', STR_PAD_LEFT);
+        } while ($this->codeExists($candidate));
+
+        return $candidate;
+    }
+
 
     // Khóa tài khoản và chấm dứt hợp đồng đang hiệu lực của nhân viên nghỉ việc
     private function deactivateLinkedRecords($id)

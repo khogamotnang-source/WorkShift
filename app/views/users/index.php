@@ -77,6 +77,7 @@ $roleLabels = [
                             'employee_code' => $user['employee_code'] ?? '—',
                             'full_name' => $user['full_name'] ?? '',
                             'email' => $user['email'] ?? '',
+                            'initial_password' => $user['initial_password'] ?? '',
                             'role' => $user['role'] ?? 'employee',
                             'role_label' => $rInfo[0],
                             'role_class' => $rInfo[1],
@@ -162,6 +163,16 @@ $roleLabels = [
                 </div>
             </div>
 
+            <div id="udInitPassBox" style="display:none; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; margin-bottom:16px; justify-content:space-between; align-items:center; gap:10px;">
+                <div style="font-size:13px;">
+                    <div style="color:#1e40af; font-size:12px; font-weight:600;">Mật khẩu khởi tạo tự động</div>
+                    <code id="udInitPassText" style="font-size:14px; font-weight:700; color:#0f172a;"></code>
+                </div>
+                <button type="button" class="btn btn-secondary" style="padding:5px 10px; font-size:12px;" onclick="copyInitPass()">
+                    <i class="fa-regular fa-copy"></i> Sao chép
+                </button>
+            </div>
+
             <div id="udManageSection">
                 <!-- 1. Cập nhật vai trò -->
                 <form method="POST" action="<?= BASE_URL ?>/?page=users&action=updateRole"
@@ -240,6 +251,14 @@ function openUserDetailModal(u) {
         statusBadge.textContent = 'Đã khóa';
     }
 
+    const initPassBox = document.getElementById('udInitPassBox');
+    if (u.initial_password) {
+        document.getElementById('udInitPassText').textContent = u.initial_password;
+        initPassBox.style.display = 'flex';
+    } else {
+        initPassBox.style.display = 'none';
+    }
+
     const manageSec = document.getElementById('udManageSection');
     const readOnlySec = document.getElementById('udReadOnlyNotice');
 
@@ -266,6 +285,13 @@ function openUserDetailModal(u) {
     }
 
     document.getElementById('userDetailModal').classList.add('open');
+}
+
+function copyInitPass() {
+    const txt = document.getElementById('udInitPassText').textContent;
+    if (navigator.clipboard && txt) {
+        navigator.clipboard.writeText(txt).then(() => alert('Đã sao chép mật khẩu: ' + txt));
+    }
 }
 
 function closeUserDetailModal() {

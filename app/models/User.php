@@ -10,6 +10,19 @@ class User
     public function __construct()
     {
         $this->db = Database::connect();
+        $this->ensureInitialPasswordColumn();
+    }
+
+    private function ensureInitialPasswordColumn()
+    {
+        try {
+            $col = $this->db->query("SHOW COLUMNS FROM users LIKE 'initial_password'")->fetch();
+            if (!$col) {
+                $this->db->exec("ALTER TABLE users ADD COLUMN initial_password VARCHAR(100) NULL DEFAULT NULL AFTER password");
+            }
+        } catch (Throwable $e) {
+            // Bỏ qua nếu không thể kiểm tra cột
+        }
     }
 
     // ==============================
@@ -47,6 +60,7 @@ class User
                     u.employee_id,
                     u.full_name,
                     u.email,
+                    u.initial_password,
                     u.role,
                     u.status,
                     u.last_login,
@@ -138,6 +152,7 @@ class User
                     full_name,
                     email,
                     password,
+                    initial_password,
                     role,
                     status
                 ) VALUES (
@@ -145,6 +160,7 @@ class User
                     :full_name,
                     :email,
                     :password,
+                    :initial_password,
                     :role,
                     'active'
                 )";
@@ -156,6 +172,7 @@ class User
             ':full_name' => $data['full_name'],
             ':email' => $data['email'],
             ':password' => password_hash($data['password'], PASSWORD_DEFAULT),
+            ':initial_password' => $data['initial_password'] ?? null,
             ':role' => $data['role']
         ]);
     }
@@ -203,7 +220,8 @@ class User
     public function updatePassword($id, $newPassword)
     {
         $sql = "UPDATE users
-                SET password = :password
+                SET password = :password,
+                    initial_password = NULL
                 WHERE id = :id";
 
         $stmt = $this->db->prepare($sql);
