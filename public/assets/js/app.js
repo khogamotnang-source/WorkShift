@@ -1,4 +1,9 @@
 document.addEventListener('DOMContentLoaded', function () {
+    if (window.__workshiftAppInitialized) {
+        return;
+    }
+    window.__workshiftAppInitialized = true;
+
     const toggleBtn = document.getElementById('sidebarToggle');
     const sidebar = document.getElementById('appSidebar');
     const backdrop = document.getElementById('sidebarBackdrop');
