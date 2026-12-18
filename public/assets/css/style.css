@@ -2003,6 +2003,11 @@ table tbody tr:hover {
 }
 
 
+.payslip-sheet .data-table {
+    min-width: 0;
+    width: 100%;
+}
+
 /* Print Payslip Styles */
 @media print {
     .sidebar,
